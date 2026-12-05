@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+
+# Environment
+.env
+
+# Generated datasets, trained weights, and experiment logs
+data/pcb_synthetic/
+runs/
+mlruns/
+mlflow.db
+artifacts/models/*.pt
+artifacts/models/*.onnx
+!artifacts/models/best_fp32.onnx
+artifacts/benchmarks/*.json
+artifacts/benchmarks/*.md
+*.pt
+*.onnx
+!artifacts/models/best_fp32.onnx
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

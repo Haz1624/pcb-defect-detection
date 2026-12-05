@@ -1,0 +1,37 @@
+# Training & Dataset Configuration (Tuned for 4GB+ NVIDIA GPUs such as RTX 3050 Ti)
+project:
+  name: "vision-inspect-pcb"
+  experiment_name: "pcb-defect-detection"
+  seed: 42
+
+dataset:
+  output_dir: "data/pcb_synthetic"
+  data_yaml: "data/pcb_synthetic/data.yaml"
+  num_train: 300
+  num_val: 60
+  num_test: 40
+  image_size: 640
+  classes:
+    - missing_hole
+    - mouse_bite
+    - open_circuit
+    - short_circuit
+    - spurious_copper
+    - missing_component
+
+model:
+  architecture: "yolo11n.pt"   # Lightweight nano architecture ideal for 4GB VRAM & real-time edge deployment
+  imgsz: 640
+  epochs: 25
+  batch: 8                     # Safe for 4GB VRAM; increase to 16/32 on 8GB+ GPUs
+  workers: 2
+  device: "auto"               # "auto", "0" (CUDA GPU 0), or "cpu"
+  optimizer: "AdamW"
+  lr0: 0.002
+  patience: 10
+  amp: true                    # Automatic Mixed Precision (FP16) on CUDA
+
+output:
+  runs_dir: "runs/train"
+  exported_models_dir: "artifacts/models"
+  benchmarks_dir: "artifacts/benchmarks"

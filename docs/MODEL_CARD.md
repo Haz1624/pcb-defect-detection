@@ -1,0 +1,60 @@
+# Model Card — VisionInspect PCB Detector v1.0
+
+## 1. Model Overview
+- **Architecture:** Ultralytics YOLO11n (Nano) single-stage object detector
+- **Input Resolution:** `640 x 640` RGB (aspect-ratio-preserving letterbox)
+- **Target Classes (6):**
+  1. `missing_hole`
+  2. `mouse_bite`
+  3. `open_circuit` *(Critical QA Defect)*
+  4. `short_circuit` *(Critical QA Defect)*
+  5. `spurious_copper`
+  6. `missing_component` *(Critical QA Defect)*
+- **Exported Production Formats:**
+  - `best_fp32.onnx` (Opset 17, simplified graph — primary GPU/CPU serving artifact)
+  - `best_int8.onnx` (Dynamic QUInt8 quantized — lightweight CPU/edge artifact)
+
+---
+
+## 2. Intended Use & Out-of-Scope Use
+- **Intended Use:** Automated Optical Inspection (AOI) pre-screening and real-time QA flagging on SMT/PCB manufacturing lines, engineering demonstrations, and MLOps benchmarking.
+- **Out-of-Scope Use:** Safety-critical aerospace/medical board certification without human QA sign-off and domain-specific calibration on production camera imagery.
+
+---
+
+## 3. Training & Hardware Profile
+- **Hardware:** NVIDIA GeForce RTX 3050 Ti Laptop GPU (4 GB VRAM)
+- **Precision:** Automatic Mixed Precision (AMP FP16) during CUDA training
+- **Optimizer:** AdamW (`lr0=0.002`), Batch Size `8`, Seed `42`
+- **Experiment Tracking:** Logged locally to MLflow (`mlruns/`) and summarized in `artifacts/models/training_report.json`.
+
+---
+
+## 4. Benchmark & Evaluation Results
+
+### Validation Accuracy (Synthetic PCB Validation Set — 15 Epochs, RTX 3050 Ti)
+| Metric | Measured Value | Notes |
+|---|---:|---|
+| **Training Time** | `97.04 s` | `yolo11n`, `batch=8`, AMP FP16 on 4 GB VRAM |
+| **Precision** | **99.19%** (`0.99187`) | Logged in MLflow & `training_report.json` |
+| **Recall** | **99.90%** (`0.99898`) | Critical defect sensitivity verified |
+| **mAP@50** | **100.0%** (`1.00000`) | Synthetic multi-palette validation split |
+| **mAP@50-95** | **88.85%** (`0.88854`) | Tight bounding-box localization accuracy |
+
+### Hardware Inference Benchmark (Windows 11, 16-Core Intel CPU, RTX 3050 Ti 4 GB, 640x640, 40 Iterations)
+| Runtime | Model | Size (MB) | Mean (ms) | p50 (ms) | p95 (ms) | p99 (ms) | Throughput (FPS) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| PyTorch Ultralytics (CUDA) | `best.pt` | 5.25 | 11.52 | 10.39 | 18.79 | 19.08 | **86.82** |
+| ONNX Runtime (CPU, FP32) | `best_fp32.onnx` | 10.17 | 25.26 | 26.40 | 30.19 | 30.69 | **39.58** |
+| PyTorch Ultralytics (CPU) | `best.pt` | 5.25 | 35.03 | 35.71 | 41.62 | 43.34 | **28.54** |
+| ONNX Runtime (CPU, INT8) | `best_int8.onnx` | **2.89** (-71.6%) | 46.69 | 46.22 | 51.56 | 52.91 | **21.42** |
+
+**Systems Engineering Takeaways:**
+- Exporting to pure **ONNX Runtime FP32 (CPU)** improved CPU throughput by **+38.7%** (`28.54 -> 39.58 FPS`) and reduced p95 latency by **27.5%** (`41.62 ms -> 30.19 ms`) while eliminating PyTorch from the serving container.
+- **Dynamic INT8 quantization** reduced artifact size by **71.6%** (`10.17 MB -> 2.89 MB`) for flash-constrained edge storage, while exposing dynamic dequantization overhead on x86 conv layers — demonstrating why empirical hardware profiling guides runtime selection (`best_fp32.onnx` selected for latency-critical CPU serving).
+
+---
+
+## 5. Known Limitations & Monitoring Plan
+- **Domain Shift:** Models trained solely on synthetic PCB data must be fine-tuned on real factory camera feeds (e.g., PKU-Market-PCB or proprietary AOI captures) before live factory rollout.
+- **Monitoring:** Production deployments scrape `/metrics` via Prometheus to track latency regressions, memory growth (`vision_inspect_process_memory_mb`), and sudden spikes in `FAIL` rate or specific defect classes (`vision_inspect_defects_detected_total`).

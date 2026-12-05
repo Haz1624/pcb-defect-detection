@@ -1,0 +1,32 @@
+services:
+  vision-inspect-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vision-inspect-api
+    ports:
+      - "8000:8000"
+    environment:
+      - VISION_INSPECT_MODEL_PATH=/app/artifacts/models/best_fp32.onnx
+      - VISION_INSPECT_DEVICE=auto
+      - VISION_INSPECT_CONF_THRESHOLD=0.35
+      - VISION_INSPECT_IOU_THRESHOLD=0.45
+    volumes:
+      - ./artifacts:/app/artifacts:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: vision-inspect-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - vision-inspect-api
+    restart: unless-stopped

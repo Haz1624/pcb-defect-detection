@@ -1,0 +1,29 @@
+# Inference Serving Configuration
+model:
+  path: "artifacts/models/best_fp32.onnx"
+  version: "1.0.0"
+  input_size: 640
+  conf_threshold: 0.35
+  iou_threshold: 0.45
+  device: "auto" # "auto" (prefers CUDAExecutionProvider, falls back to CPU), "cuda", or "cpu"
+  classes:
+    - missing_hole
+    - mouse_bite
+    - open_circuit
+    - short_circuit
+    - spurious_copper
+    - missing_component
+
+qa_policy:
+  # Any detected defect triggers FAIL; customize critical classes or max allowed defects per board
+  max_allowed_defects: 0
+  critical_classes:
+    - open_circuit
+    - short_circuit
+    - missing_component
+
+server:
+  host: "0.0.0.0"
+  port: 8000
+  max_batch_size: 16
+  warmup_runs: 3
