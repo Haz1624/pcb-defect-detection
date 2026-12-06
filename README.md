@@ -9,7 +9,7 @@
 [![Docker](https://img.shields.io/badge/Docker-Production%20Ready-2496ED?logo=docker&logoColor=white)](Dockerfile)
 
 > **Live Production Edge-AI App (\$0/mo on Cloudflare Workers):** **[https://vision-inspect-ai.haz1624.workers.dev/](https://vision-inspect-ai.haz1624.workers.dev/)**  
-> Runs your real quantized **`YOLO26s INT8` (9.51 MB)** ONNX model directly in-browser via **ONNX Runtime Web (WASM)** — click **Run 30-board batch** or upload any PCB photo to test live QA inspection, Light/Dark mode, Pareto defect analytics, and CSV audit export.
+> Runs your real quantized **`YOLO26s INT8` (9.51 MB)** ONNX model directly in-browser via **ONNX Runtime Web (WASM)** — open **Camera** (Capture & Inspect or Live Scan), click **Run 30-board batch**, or upload any PCB photo to test live QA inspection, Light/Dark mode, Pareto defect analytics, and CSV audit export.
 
 **VisionInspect AI** is a full-lifecycle computer vision, systems optimization, and MLOps platform built for **automated industrial PCB quality inspection**. It demonstrates end-to-end AI engineering across **Model Development**, **Hardware-Aware Optimization & Dual Deployment (Cloudflare Edge + Docker/FastAPI)**, and **Engineering Project Management**.
 
@@ -50,7 +50,7 @@ flowchart LR
 - **Dual Production Deployment (Edge + Server):**
   - **Cloudflare Workers Edge-AI (`cloudflare-app/`):** Serves `yolo26s_int8.onnx` (9.51 MB) and metadata APIs (`/api/health`, `/api/model/info`, `/api/real-samples`) from Cloudflare's global edge with structured logging & tracing enabled, executing real YOLO26s inference in-browser via **ONNX Runtime Web (WASM)** at **\$0/month**.
   - **Containerized FastAPI Backend (`src/vision_inspect/`):** Zero-PyTorch `onnxruntime` + NumPy + OpenCV inference server (`Dockerfile`, `docker-compose.yml`), aspect-ratio-preserving letterbox preprocessing, vectorized class-aware NMS, deterministic QA PASS/FAIL gating, and Prometheus `/metrics`.
-- **Industrial QA Analytics Console:** Modern SaaS dashboard with **Light & Dark mode**, real-time **First-Pass Yield KPIs**, **Defect Pareto Breakdown Chart**, **30 unseen real PCB test photos** (22 defective across all defect classes + 8 clean PASS boards) with **One-Click 30-Board Batch Simulation**, **Pipeline Latency Breakdown Bar** (`Preprocess | Inference | NMS`), **Inspection Audit History with CSV Export**, **View Raw / Annotated Toggle**, and **Live Debounced Confidence & NMS IoU Sliders**.
+- **Industrial QA Analytics Console:** Responsive mobile & desktop SaaS dashboard with **Light & Dark mode**, **Live Camera Inspection** (**Capture & Inspect**, throttled **Live Scan** overlay, and front/rear camera switching), real-time **First-Pass Yield KPIs**, **Defect Pareto Breakdown Chart**, **30 bright unseen real PCB test photos** (22 defective across 6 defect classes + 8 clean PASS boards) with **One-Click 30-Board Batch Simulation**, **Pipeline Latency Breakdown Bar** (`Preprocess | Inference | NMS`), **Inspection Audit History with CSV Export**, **View Raw / Annotated Toggle**, and **Live Debounced Confidence & NMS IoU Sliders**.
 - **CI/CD & Project Management Governance ([`docs/`](docs/)):**
   - Automated GitHub Actions CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): `ruff` linting, 11-test `pytest` suite, and Docker image build validation.
   - Complete engineering lifecycle documentation:

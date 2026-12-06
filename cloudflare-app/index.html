@@ -548,11 +548,78 @@
       overflow: hidden;
       position: relative;
     }
-    .viewport-frame canvas {
+    .viewport-frame canvas#outputCanvas {
       max-width: 100%;
       max-height: 100%;
       object-fit: contain;
       display: none;
+    }
+    .viewport-frame video,
+    .viewport-frame #liveOverlayCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: none;
+    }
+    .viewport-frame #liveOverlayCanvas {
+      pointer-events: none;
+      z-index: 2;
+    }
+    .camera-pill {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 3;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 5px;
+      background: rgba(15, 23, 42, 0.8);
+      color: #f8fafc;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 500;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+    }
+    .camera-pill.visible { display: inline-flex; }
+    .camera-pill .rec-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #22c55e;
+      flex-shrink: 0;
+    }
+    .camera-pill.scanning .rec-dot { background: #ef4444; }
+    .camera-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface-subtle);
+    }
+    .camera-bar.open { display: flex; }
+    .camera-bar-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn-active-scan {
+      background: var(--fail-bg);
+      color: var(--fail);
+      border-color: var(--fail-border);
+    }
+    .btn-active-scan:hover:not(:disabled) {
+      background: var(--fail-bg);
+      border-color: var(--fail);
     }
     .viewport-empty {
       text-align: center;
@@ -927,16 +994,36 @@
       }
       .card-header-viewport .toolbar-left {
         width: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .card-header-viewport .toolbar-left .btn-sm {
+        width: 100%;
+        min-width: 0;
+      }
+      .card-header-viewport .seg-group {
+        grid-column: 1 / -1;
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+      .camera-bar.open {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+      .camera-bar-group {
+        width: 100%;
         display: flex;
         align-items: center;
-        justify-content: space-between;
         gap: 8px;
         flex-wrap: nowrap;
       }
-      .card-header-viewport .toolbar-left .btn-sm {
-        flex: 1 1 auto;
-        min-width: 0;
-      }
+      #captureBtn { width: 100%; min-height: 44px; }
+      #liveScanBtn { flex: 1 1 auto; min-height: 44px; }
+      #flipCameraBtn { width: 44px; height: 44px; flex-shrink: 0; }
+      #closeCameraBtn { min-height: 44px; flex-shrink: 0; }
       .card-body { padding: 15px; }
       .btn-sm {
         min-height: 44px;
@@ -972,9 +1059,6 @@
     }
     @media (max-width: 350px) {
       .topbar-cta-group { grid-template-columns: 1fr; }
-      .card-header-viewport .toolbar-left { flex-wrap: wrap; }
-      .card-header-viewport .toolbar-left .btn-sm { flex: 1 1 100%; }
-      .card-header-viewport .seg-group { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
     }
   </style>
 </head>
@@ -1107,6 +1191,10 @@
                   <button class="btn btn-secondary btn-sm" id="realSampleBtn" disabled>
                     Test sample (1/30)
                   </button>
+                  <button class="btn btn-secondary btn-sm" id="cameraBtn" disabled>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+                    Camera
+                  </button>
                   <div class="seg-group" role="group" aria-label="Overlay mode">
                     <button class="seg-btn active" id="segAnnotated" disabled>Annotated</button>
                     <button class="seg-btn" id="segRaw" disabled>Raw</button>
@@ -1120,6 +1208,26 @@
                     Loading <strong>YOLO26s INT8</strong> (9.51 MB ONNX) into browser WebAssembly...
                   </div>
                   <canvas id="outputCanvas"></canvas>
+                  <video id="cameraVideo" autoplay playsinline muted></video>
+                  <canvas id="liveOverlayCanvas"></canvas>
+                  <div class="camera-pill" id="cameraPill" aria-live="polite">
+                    <span class="rec-dot"></span>
+                    <span id="cameraPillText">Camera ready</span>
+                  </div>
+                </div>
+
+                <div class="camera-bar" id="cameraBar" role="region" aria-label="Camera controls">
+                  <button class="btn btn-primary btn-sm" id="captureBtn">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3"></circle></svg>
+                    Capture &amp; Inspect
+                  </button>
+                  <div class="camera-bar-group">
+                    <button class="btn btn-secondary btn-sm" id="liveScanBtn">Live scan</button>
+                    <button class="btn btn-secondary icon-btn btn-sm" id="flipCameraBtn" aria-label="Switch front or rear camera" title="Switch front/rear camera">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                    </button>
+                    <button class="btn btn-secondary btn-sm" id="closeCameraBtn">Close</button>
+                  </div>
                 </div>
 
                 <div class="threshold-row">
@@ -1499,8 +1607,18 @@
     const exportCsvBtn = document.getElementById("exportCsvBtn");
     const exportCsvBtn2 = document.getElementById("exportCsvBtn2");
     const realSampleBtn = document.getElementById("realSampleBtn");
+    const cameraBtn = document.getElementById("cameraBtn");
     const batchSimBtn = document.getElementById("batchSimBtn");
     const outputCanvas = document.getElementById("outputCanvas");
+    const cameraVideo = document.getElementById("cameraVideo");
+    const liveOverlayCanvas = document.getElementById("liveOverlayCanvas");
+    const cameraPill = document.getElementById("cameraPill");
+    const cameraPillText = document.getElementById("cameraPillText");
+    const cameraBar = document.getElementById("cameraBar");
+    const captureBtn = document.getElementById("captureBtn");
+    const liveScanBtn = document.getElementById("liveScanBtn");
+    const flipCameraBtn = document.getElementById("flipCameraBtn");
+    const closeCameraBtn = document.getElementById("closeCameraBtn");
     const placeholderMsg = document.getElementById("placeholderMsg");
     const sidebar = document.getElementById("sidebar");
     const backdrop = document.getElementById("backdrop");
@@ -1515,6 +1633,11 @@
     let realIdx = 0;
     let batchRunning = false;
     let batchAbort = false;
+    let cameraStream = null;
+    let cameraActive = false;
+    let liveScanning = false;
+    let facingMode = "environment";
+    let inFlightInference = Promise.resolve();
 
     /* Theme toggle (Light / Dark) */
     const themeToggleBtn = document.getElementById("themeToggleBtn");
@@ -1559,6 +1682,7 @@
     };
 
     function switchView(viewId) {
+      if (viewId !== "inspect" && cameraActive) stopCamera({ restoreLast: true });
       document.querySelectorAll(".view-panel").forEach(el => {
         el.classList.toggle("active", el.id === `view-${viewId}`);
       });
@@ -1610,9 +1734,10 @@
         dot.classList.add("ready");
         document.getElementById("engineMode").textContent = "ONNX WASM";
         realSampleBtn.disabled = false;
+        cameraBtn.disabled = false;
         batchSimBtn.disabled = false;
         placeholderMsg.innerHTML =
-          'Model loaded. Click <strong>Test sample (1/30)</strong>, <strong>Run 30-board batch</strong>, or upload a PCB photograph.';
+          'Model loaded. Click <strong>Test sample (1/30)</strong>, open <strong>Camera</strong>, run the 30-board batch, or upload a PCB photo.';
       } catch (err) {
         console.error(err);
         dot.classList.add("error");
@@ -1622,8 +1747,8 @@
     }
 
     function preprocessLetterbox(img) {
-      const origW = img.naturalWidth || img.width;
-      const origH = img.naturalHeight || img.height;
+      const origW = img.videoWidth || img.naturalWidth || img.width;
+      const origH = img.videoHeight || img.naturalHeight || img.height;
       const scale = Math.min(IMG_SIZE / origW, IMG_SIZE / origH);
       const newW = Math.round(origW * scale);
       const newH = Math.round(origH * scale);
@@ -1716,24 +1841,13 @@
       return kept;
     }
 
-    function drawInspectionCanvas(img, result, rawOnly = false) {
-      const w = img.naturalWidth || img.width;
-      const h = img.naturalHeight || img.height;
-      outputCanvas.width = w;
-      outputCanvas.height = h;
-      outputCanvas.style.display = "block";
-      placeholderMsg.style.display = "none";
-
-      const ctx = outputCanvas.getContext("2d");
-      ctx.drawImage(img, 0, 0, w, h);
-      if (rawOnly || !result) return;
-
+    function drawDetections(ctx, w, h, detections) {
       const scaleStroke = Math.max(2, Math.round(Math.min(w, h) / 250));
       const fontSize = Math.max(12, Math.round(Math.min(w, h) / 40));
       ctx.font = `600 ${fontSize}px Inter, -apple-system, sans-serif`;
 
       const placedLabels = [];
-      for (const det of result.detections) {
+      for (const det of detections) {
         const [x1, y1, x2, y2] = det.bbox;
         const color = CLASS_COLORS[det.class_name] || "#0f62fe";
         ctx.strokeStyle = color;
@@ -1765,6 +1879,32 @@
         ctx.fillRect(lx, ly - th, lw, th);
         ctx.fillStyle = "#ffffff";
         ctx.fillText(label, lx + 5, ly - 5);
+      }
+    }
+
+    function drawInspectionCanvas(img, result, rawOnly = false) {
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      outputCanvas.width = w;
+      outputCanvas.height = h;
+      outputCanvas.style.display = "block";
+      placeholderMsg.style.display = "none";
+
+      const ctx = outputCanvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, w, h);
+      if (rawOnly || !result) return;
+      drawDetections(ctx, w, h, result.detections);
+    }
+
+    function drawLiveOverlay(w, h, detections) {
+      if (liveOverlayCanvas.width !== w || liveOverlayCanvas.height !== h) {
+        liveOverlayCanvas.width = w;
+        liveOverlayCanvas.height = h;
+      }
+      const ctx = liveOverlayCanvas.getContext("2d");
+      ctx.clearRect(0, 0, w, h);
+      if (detections && detections.length) {
+        drawDetections(ctx, w, h, detections);
       }
     }
 
@@ -1841,60 +1981,61 @@
       }
     }
 
-    async function inspectImage(img, filename, opts = { recordHistory: true }) {
-      if (!ortSession) return null;
-      lastImage = img;
-      lastFilename = filename;
-      showingRaw = false;
+    function runInferenceSerialized(source) {
+      const task = inFlightInference.then(async () => {
+        if (!ortSession) return null;
+        const confThresh = Number(confSlider.value);
+        const iouThresh = Number(iouSlider.value);
 
-      const confThresh = Number(confSlider.value);
-      const iouThresh = Number(iouSlider.value);
+        const t0 = performance.now();
+        const meta = preprocessLetterbox(source);
+        const t1 = performance.now();
 
-      const t0 = performance.now();
-      const meta = preprocessLetterbox(img);
-      const t1 = performance.now();
+        const feeds = {};
+        feeds[ortSession.inputNames[0]] = meta.tensor;
+        const outMap = await ortSession.run(feeds);
+        const t2 = performance.now();
 
-      const feeds = {};
-      feeds[ortSession.inputNames[0]] = meta.tensor;
-      const outMap = await ortSession.run(feeds);
-      const t2 = performance.now();
+        const detections = postprocessYolo(outMap[ortSession.outputNames[0]], meta, confThresh, iouThresh);
+        const t3 = performance.now();
 
-      const detections = postprocessYolo(outMap[ortSession.outputNames[0]], meta, confThresh, iouThresh);
-      const t3 = performance.now();
+        const preMs = Number((t1 - t0).toFixed(1));
+        const infMs = Number((t2 - t1).toFixed(1));
+        const postMs = Number((t3 - t2).toFixed(1));
+        const totalMs = Number((t3 - t0).toFixed(1));
 
-      const preMs = Number((t1 - t0).toFixed(1));
-      const infMs = Number((t2 - t1).toFixed(1));
-      const postMs = Number((t3 - t2).toFixed(1));
-      const totalMs = Number((t3 - t0).toFixed(1));
+        const criticalFound = [...new Set(detections.map(d => d.class_name).filter(c => CRITICAL_CLASSES.has(c)))];
+        const qaStatus = detections.length > 0 ? "FAIL" : "PASS";
+        return {
+          qa_status: qaStatus,
+          critical_defects: criticalFound,
+          detections,
+          preprocess_ms: preMs,
+          inference_ms: infMs,
+          postprocess_ms: postMs,
+          total_ms: totalMs,
+          width: meta.origW,
+          height: meta.origH
+        };
+      });
+      inFlightInference = task.catch(() => null);
+      return task;
+    }
 
-      const criticalFound = [...new Set(detections.map(d => d.class_name).filter(c => CRITICAL_CLASSES.has(c)))];
-      const qaStatus = detections.length > 0 ? "FAIL" : "PASS";
-      const result = {
-        qa_status: qaStatus,
-        critical_defects: criticalFound,
-        detections,
-        preprocess_ms: preMs,
-        inference_ms: infMs,
-        postprocess_ms: postMs,
-        total_ms: totalMs
-      };
-      lastResult = result;
-
-      drawInspectionCanvas(img, result, false);
-      segAnnotated.disabled = false;
-      segRaw.disabled = false;
-      segAnnotated.classList.add("active");
-      segRaw.classList.remove("active");
+    function renderQaReport(result, filename) {
       document.getElementById("currentBoardName").textContent = filename;
-
       const badge = document.getElementById("qaBadge");
-      badge.className = `status-badge ${qaStatus}`;
-      badge.textContent = qaStatus;
+      badge.className = `status-badge ${result.qa_status}`;
+      badge.textContent = result.qa_status;
 
-      document.getElementById("verdictSub").textContent = criticalFound.length
-        ? `Critical defect flagged: ${criticalFound.join(", ")}`
-        : (qaStatus === "PASS" ? "Board passed all inspection rules" : "Non-critical defect detected");
+      document.getElementById("verdictSub").textContent = result.critical_defects.length
+        ? `Critical defect flagged: ${result.critical_defects.join(", ")}`
+        : (result.qa_status === "PASS" ? "Board passed all inspection rules" : "Non-critical defect detected");
 
+      const preMs = result.preprocess_ms;
+      const infMs = result.inference_ms;
+      const postMs = result.postprocess_ms;
+      const totalMs = result.total_ms;
       const pipeSum = Math.max(preMs + infMs + postMs, 0.1);
       document.getElementById("preMs").textContent = `${preMs} ms`;
       document.getElementById("inferMs").textContent = `${infMs} ms`;
@@ -1904,6 +2045,7 @@
       document.getElementById("barInf").style.width = `${Math.max(10, (infMs / pipeSum) * 100)}%`;
       document.getElementById("barPost").style.width = `${Math.max(4, (postMs / pipeSum) * 100)}%`;
 
+      const detections = result.detections;
       document.getElementById("defectCount").textContent = `${detections.length} found`;
       const tbody = document.getElementById("detTable");
       if (!detections.length) {
@@ -1920,28 +2062,206 @@
           `;
         }).join("");
       }
+    }
+
+    async function inspectImage(img, filename, opts = { recordHistory: true }) {
+      if (!ortSession) return null;
+      if (cameraActive) stopCamera({ restoreLast: false });
+      lastImage = img;
+      lastFilename = filename;
+      showingRaw = false;
+
+      const result = await runInferenceSerialized(img);
+      if (!result) return null;
+      lastResult = result;
+
+      drawInspectionCanvas(img, result, false);
+      segAnnotated.disabled = false;
+      segRaw.disabled = false;
+      segAnnotated.classList.add("active");
+      segRaw.classList.remove("active");
+      renderQaReport(result, filename);
 
       if (opts.recordHistory) {
         session.inspected += 1;
-        if (qaStatus === "PASS") session.passed += 1; else session.failed += 1;
-        session.totalInferMs += infMs;
-        session.totalDefects += detections.length;
-        for (const d of detections) {
+        if (result.qa_status === "PASS") session.passed += 1; else session.failed += 1;
+        session.totalInferMs += result.inference_ms;
+        session.totalDefects += result.detections.length;
+        for (const d of result.detections) {
           session.defectCounts[d.class_name] = (session.defectCounts[d.class_name] || 0) + 1;
         }
         session.history.unshift({
           time: new Date().toLocaleTimeString(),
           board: filename,
-          qa: qaStatus,
-          defects: detections.length,
-          classes: [...new Set(detections.map(d => d.class_name))].join("; "),
-          inferMs: infMs,
-          totalMs: totalMs
+          qa: result.qa_status,
+          defects: result.detections.length,
+          classes: [...new Set(result.detections.map(d => d.class_name))].join("; "),
+          inferMs: result.inference_ms,
+          totalMs: result.total_ms
         });
         renderSessionAnalytics();
       }
       return result;
     }
+
+    /* Live Camera & Capture Inspection */
+    async function openCamera(preferredFacing = facingMode) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        outputCanvas.style.display = "none";
+        placeholderMsg.style.display = "block";
+        placeholderMsg.innerHTML =
+          "<strong>Camera unavailable.</strong> Camera access requires HTTPS (or localhost) and a supported browser.";
+        return;
+      }
+
+      stopCamera({ restoreLast: false });
+      facingMode = preferredFacing;
+
+      try {
+        let stream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 960 } },
+            audio: false
+          });
+        } catch (err) {
+          if (err && (err.name === "OverconstrainedError" || err.name === "NotFoundError")) {
+            stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+          } else {
+            throw err;
+          }
+        }
+
+        cameraStream = stream;
+        cameraActive = true;
+        cameraVideo.srcObject = stream;
+        await cameraVideo.play();
+
+        outputCanvas.style.display = "none";
+        placeholderMsg.style.display = "none";
+        cameraVideo.style.display = "block";
+        liveOverlayCanvas.style.display = "block";
+        drawLiveOverlay(cameraVideo.videoWidth || 640, cameraVideo.videoHeight || 480, []);
+        cameraBar.classList.add("open");
+        cameraPill.classList.add("visible");
+        cameraPill.classList.remove("scanning");
+        cameraPillText.textContent = "Camera ready";
+        segAnnotated.disabled = true;
+        segRaw.disabled = true;
+        document.getElementById("currentBoardName").textContent =
+          `Live camera (${facingMode === "environment" ? "rear" : "front"})`;
+      } catch (err) {
+        stopCamera({ restoreLast: false });
+        outputCanvas.style.display = "none";
+        placeholderMsg.style.display = "block";
+        const msg = err && err.name === "NotAllowedError"
+          ? "<strong>Camera permission denied.</strong> Allow camera access in your browser settings and try again."
+          : err && err.name === "NotFoundError"
+            ? "<strong>No camera detected.</strong> Connect a webcam or USB microscope, or upload a PCB photo."
+            : `<strong>Unable to open camera:</strong> ${err && err.message ? err.message : "unknown error"}`;
+        placeholderMsg.innerHTML = msg;
+      }
+    }
+
+    function stopLiveScan() {
+      liveScanning = false;
+      liveScanBtn.textContent = "Live scan";
+      liveScanBtn.classList.remove("btn-active-scan");
+      cameraPill.classList.remove("scanning");
+      if (cameraActive) {
+        cameraPillText.textContent = "Camera ready";
+        const ctx = liveOverlayCanvas.getContext("2d");
+        ctx.clearRect(0, 0, liveOverlayCanvas.width, liveOverlayCanvas.height);
+      }
+    }
+
+    function stopCamera(opts = { restoreLast: true }) {
+      stopLiveScan();
+      cameraActive = false;
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(t => t.stop());
+        cameraStream = null;
+      }
+      cameraVideo.pause();
+      cameraVideo.srcObject = null;
+      cameraVideo.style.display = "none";
+      liveOverlayCanvas.style.display = "none";
+      cameraBar.classList.remove("open");
+      cameraPill.classList.remove("visible", "scanning");
+
+      if (opts.restoreLast) {
+        if (lastImage && lastResult) {
+          drawInspectionCanvas(lastImage, lastResult, showingRaw);
+          segAnnotated.disabled = false;
+          segRaw.disabled = false;
+          document.getElementById("currentBoardName").textContent = lastFilename;
+        } else {
+          placeholderMsg.style.display = "block";
+          document.getElementById("currentBoardName").textContent = "No board selected";
+        }
+      }
+    }
+
+    async function liveScanLoop() {
+      while (liveScanning && cameraActive) {
+        if (cameraVideo.readyState >= 2 && cameraVideo.videoWidth > 0) {
+          const result = await runInferenceSerialized(cameraVideo);
+          if (!liveScanning || !cameraActive) break;
+          if (result) {
+            drawLiveOverlay(result.width, result.height, result.detections);
+            renderQaReport(result, "live_camera_feed");
+            const fps = (1000 / Math.max(result.total_ms, 1)).toFixed(1);
+            cameraPillText.textContent = `Live · ${fps} FPS · ${result.qa_status} (${result.detections.length})`;
+          }
+        }
+        await new Promise(r => setTimeout(r, 40));
+      }
+    }
+
+    async function captureAndInspect() {
+      if (!cameraActive || cameraVideo.readyState < 2 || !cameraVideo.videoWidth) return;
+      stopLiveScan();
+      await inFlightInference;
+
+      const snap = document.createElement("canvas");
+      snap.width = cameraVideo.videoWidth;
+      snap.height = cameraVideo.videoHeight;
+      snap.getContext("2d").drawImage(cameraVideo, 0, 0, snap.width, snap.height);
+
+      const now = new Date();
+      const stamp = `${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}${String(now.getSeconds()).padStart(2, "0")}`;
+      const fname = `camera_pcb_${stamp}.jpg`;
+      await inspectImage(snap, fname, { recordHistory: true });
+    }
+
+    cameraBtn.addEventListener("click", () => {
+      if (cameraActive) {
+        stopCamera({ restoreLast: true });
+      } else {
+        openCamera(facingMode);
+      }
+    });
+    captureBtn.addEventListener("click", captureAndInspect);
+    liveScanBtn.addEventListener("click", () => {
+      if (!cameraActive) return;
+      if (liveScanning) {
+        stopLiveScan();
+      } else {
+        liveScanning = true;
+        liveScanBtn.textContent = "Stop live";
+        liveScanBtn.classList.add("btn-active-scan");
+        cameraPill.classList.add("scanning");
+        cameraPillText.textContent = "Live scanning...";
+        liveScanLoop();
+      }
+    });
+    flipCameraBtn.addEventListener("click", () => {
+      if (!cameraActive) return;
+      openCamera(facingMode === "environment" ? "user" : "environment");
+    });
+    closeCameraBtn.addEventListener("click", () => stopCamera({ restoreLast: true }));
+    window.addEventListener("pagehide", () => stopCamera({ restoreLast: false }));
+    window.addEventListener("beforeunload", () => stopCamera({ restoreLast: false }));
 
     function loadImageFromUrl(url) {
       return new Promise((resolve, reject) => {
@@ -1954,7 +2274,7 @@
     }
 
     function scheduleReinspect() {
-      if (!lastImage || !ortSession) return;
+      if (cameraActive || !lastImage || !ortSession) return;
       clearTimeout(sliderTimer);
       sliderTimer = setTimeout(() => {
         inspectImage(lastImage, lastFilename, { recordHistory: false });
@@ -2017,6 +2337,7 @@
     document.getElementById("fileInput").addEventListener("change", async (e) => {
       const file = e.target.files[0];
       if (!file) return;
+      if (cameraActive) stopCamera({ restoreLast: false });
       switchView("inspect");
       const url = URL.createObjectURL(file);
       try {
@@ -2028,6 +2349,7 @@
     });
 
     realSampleBtn.addEventListener("click", async () => {
+      if (cameraActive) stopCamera({ restoreLast: false });
       const fname = REAL_SAMPLES[realIdx % REAL_SAMPLES.length];
       realIdx = (realIdx + 1) % REAL_SAMPLES.length;
       realSampleBtn.textContent = `Test sample (${realIdx + 1}/${REAL_SAMPLES.length})`;
@@ -2040,6 +2362,7 @@
         batchAbort = true;
         return;
       }
+      if (cameraActive) stopCamera({ restoreLast: false });
       switchView("inspect");
       batchRunning = true;
       batchAbort = false;

@@ -268,8 +268,13 @@
       align-items: center;
       justify-content: center;
       overflow: hidden;
+      position: relative;
     }
     .viewport-frame img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .viewport-frame video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: none; }
+    .camera-bar { display: none; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-subtle); }
+    .camera-bar.open { display: flex; }
+    .camera-bar-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .viewport-empty { text-align: center; color: #cbd5e1; padding: 24px; max-width: 380px; font-size: 13.5px; }
     .viewport-empty strong { color: #ffffff; }
 
@@ -348,7 +353,14 @@
       .kpi-sub { font-size: 11.5px; }
       .card-header { padding: 14px 15px; flex-wrap: nowrap; align-items: center; gap: 10px; }
       .card-header-viewport { flex-direction: column; align-items: stretch; gap: 10px; }
-      .card-header-viewport .toolbar-left { width: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+      .card-header-viewport .toolbar-left { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .card-header-viewport .toolbar-left .btn-sm { width: 100%; min-width: 0; }
+      .card-header-viewport .seg-group { grid-column: 1 / -1; width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+      .camera-bar.open { display: grid; grid-template-columns: 1fr; gap: 8px; }
+      .camera-bar-group { width: 100%; display: flex; align-items: center; gap: 8px; }
+      #captureBtn { width: 100%; min-height: 44px; }
+      #flipCameraBtn { width: 44px; height: 44px; flex-shrink: 0; }
+      #closeCameraBtn { flex: 1 1 auto; min-height: 44px; }
       .card-body { padding: 15px; }
       .btn-sm { min-height: 44px; padding: 0 12px; font-size: 13px; flex-shrink: 0; }
       .seg-group { min-height: 44px; align-items: center; padding: 3px; flex-shrink: 0; }
@@ -362,11 +374,7 @@
       .anomalies-table .td-mono { font-size: 11px; }
     }
     @media (max-width: 480px) { .col-hide-sm { display: none; } }
-    @media (max-width: 350px) {
-      .topbar-cta-group { grid-template-columns: 1fr; }
-      .card-header-viewport .toolbar-left .btn-sm { flex: 1 1 100%; }
-      .card-header-viewport .seg-group { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
-    }
+    @media (max-width: 350px) { .topbar-cta-group { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
@@ -488,6 +496,7 @@
                 </div>
                 <div class="toolbar-left">
                   <button class="btn btn-secondary btn-sm" id="realSampleBtn">Test sample (1/30)</button>
+                  <button class="btn btn-secondary btn-sm" id="cameraBtn">Camera</button>
                   <button class="btn btn-secondary btn-sm" id="sampleCleanBtn">Clean board</button>
                   <div class="seg-group" role="group" aria-label="Overlay mode">
                     <button class="seg-btn active" id="segAnnotated" disabled>Annotated</button>
@@ -498,7 +507,14 @@
               <div class="card-body">
                 <div class="viewport-frame" id="viewport">
                   <div class="viewport-empty">
-                    Click <strong>Test sample (1/30)</strong>, <strong>Run 30-board batch</strong>, or upload a PCB photograph.
+                    Click <strong>Test sample (1/30)</strong>, open <strong>Camera</strong>, run the 30-board batch, or upload a PCB photo.
+                  </div>
+                </div>
+                <div class="camera-bar" id="cameraBar">
+                  <button class="btn btn-primary btn-sm" id="captureBtn">Capture &amp; Inspect</button>
+                  <div class="camera-bar-group">
+                    <button class="btn btn-secondary icon-btn btn-sm" id="flipCameraBtn" aria-label="Switch front or rear camera" title="Switch front/rear camera">Flip</button>
+                    <button class="btn btn-secondary btn-sm" id="closeCameraBtn">Close</button>
                   </div>
                 </div>
                 <div class="threshold-row">
@@ -771,6 +787,7 @@
     }
 
     async function inspectBlob(blob, filename = "pcb.jpg", opts = { recordHistory: true }) {
+      stopCamera();
       lastBlob = blob;
       lastFilename = filename;
       if (lastRawUrl) URL.revokeObjectURL(lastRawUrl);
@@ -870,7 +887,50 @@
       }
       batchRunning = false; batchAbort = false; batchSimBtn.textContent = orig;
     });
-    document.getElementById("sampleCleanBtn").addEventListener("click", async () => { await inspectBlob(await (await fetch(`/sample-pcb?defect_free=true&seed=${Date.now()}`)).blob(), "sample_clean_pcb.jpg"); });
+    document.getElementById("sampleCleanBtn").addEventListener("click", async () => { stopCamera(); await inspectBlob(await (await fetch(`/sample-pcb?defect_free=true&seed=${Date.now()}`)).blob(), "sample_clean_pcb.jpg"); });
+
+    let cameraStream = null;
+    let cameraVideoEl = null;
+    let facingMode = "environment";
+    const cameraBar = document.getElementById("cameraBar");
+    function stopCamera() {
+      if (cameraStream) { cameraStream.getTracks().forEach(t => t.stop()); cameraStream = null; }
+      cameraVideoEl = null;
+      cameraBar.classList.remove("open");
+    }
+    async function openCamera(facing = facingMode) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        document.getElementById("viewport").innerHTML = `<div class="viewport-empty"><strong>Camera unavailable.</strong> Requires HTTPS or localhost.</div>`;
+        return;
+      }
+      stopCamera();
+      facingMode = facing;
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facingMode } }, audio: false });
+        const vp = document.getElementById("viewport");
+        vp.innerHTML = `<video id="cameraVideo" autoplay playsinline muted style="display:block;"></video>`;
+        cameraVideoEl = document.getElementById("cameraVideo");
+        cameraVideoEl.srcObject = cameraStream;
+        await cameraVideoEl.play();
+        cameraBar.classList.add("open");
+        document.getElementById("currentBoardName").textContent = `Live camera (${facingMode === "environment" ? "rear" : "front"})`;
+      } catch (err) {
+        stopCamera();
+        document.getElementById("viewport").innerHTML = `<div class="viewport-empty"><strong>Camera error:</strong> ${err.message || "Permission denied"}</div>`;
+      }
+    }
+    document.getElementById("cameraBtn").addEventListener("click", () => cameraStream ? stopCamera() : openCamera(facingMode));
+    document.getElementById("flipCameraBtn").addEventListener("click", () => cameraStream && openCamera(facingMode === "environment" ? "user" : "environment"));
+    document.getElementById("closeCameraBtn").addEventListener("click", stopCamera);
+    document.getElementById("captureBtn").addEventListener("click", async () => {
+      if (!cameraVideoEl || !cameraVideoEl.videoWidth) return;
+      const c = document.createElement("canvas");
+      c.width = cameraVideoEl.videoWidth; c.height = cameraVideoEl.videoHeight;
+      c.getContext("2d").drawImage(cameraVideoEl, 0, 0);
+      stopCamera();
+      c.toBlob(async (blob) => { if (blob) await inspectBlob(blob, `camera_pcb_${Date.now()}.jpg`); }, "image/jpeg", 0.92);
+    });
+    window.addEventListener("pagehide", stopCamera);
 
     loadSamples();
     refreshHealth();
