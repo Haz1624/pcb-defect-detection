@@ -37,6 +37,7 @@ Thumbs.db
 .idea/
 
 # Cloudflare Worker build artifacts (source & config stay tracked)
+.wrangler/
 cloudflare-app/node_modules/
 cloudflare-app/.cloudflare/
 cloudflare-app/dist/
