@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <style>
     :root {
+      color-scheme: light;
       --bg: #f8fafc;
       --surface: #ffffff;
       --surface-subtle: #f1f5f9;
@@ -40,6 +41,31 @@
       --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     }
+
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0b0f14;
+      --surface: #11161d;
+      --surface-subtle: #19212c;
+      --surface-hover: #151c25;
+      --ink: #f1f5f9;
+      --ink-secondary: #cbd5e1;
+      --muted: #94a3b8;
+      --border: #232d3b;
+      --border-strong: #334155;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --accent-tint: rgba(59, 130, 246, 0.14);
+      --pass: #4ade80;
+      --pass-bg: rgba(34, 197, 94, 0.12);
+      --pass-border: rgba(34, 197, 94, 0.32);
+      --fail: #f87171;
+      --fail-bg: rgba(239, 68, 68, 0.12);
+      --fail-border: rgba(239, 68, 68, 0.32);
+      --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
+    }
+
+    .icon-btn { width: 38px; height: 38px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 
     *, *::before, *::after { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; }
@@ -371,11 +397,15 @@
         </div>
 
         <div class="topbar-actions">
+          <button class="btn btn-secondary icon-btn" id="themeToggleBtn" aria-label="Toggle dark mode" title="Toggle dark mode">
+            <svg id="themeIconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+            <svg id="themeIconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+          </button>
           <label class="btn btn-secondary">
             Upload PCB
             <input type="file" id="fileInput" accept="image/*" />
           </label>
-          <button class="btn btn-primary" id="batchSimBtn">Run 6-board batch</button>
+          <button class="btn btn-primary" id="batchSimBtn">Run 30-board batch</button>
         </div>
       </header>
 
@@ -607,6 +637,21 @@
     let sliderTimer = null;
     let realSamples = [];
     let realIdx = 0;
+    let batchRunning = false;
+    let batchAbort = false;
+
+    const themeToggleBtn = document.getElementById("themeToggleBtn");
+    const themeIconMoon = document.getElementById("themeIconMoon");
+    const themeIconSun = document.getElementById("themeIconSun");
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      const isDark = theme === "dark";
+      themeIconMoon.style.display = isDark ? "none" : "block";
+      themeIconSun.style.display = isDark ? "block" : "none";
+      try { localStorage.setItem("vision_inspect_theme", theme); } catch (e) {}
+    }
+    applyTheme((() => { try { return localStorage.getItem("vision_inspect_theme"); } catch (e) { return null; } })() === "dark" ? "dark" : "light");
+    themeToggleBtn.addEventListener("click", () => applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark"));
 
     const session = { inspected: 0, passed: 0, failed: 0, totalInferMs: 0, totalDefects: 0, defectCounts: {}, history: [] };
 
@@ -765,9 +810,14 @@
     });
     batchSimBtn.addEventListener("click", async () => {
       if (!realSamples.length) return;
-      switchView("inspect"); batchSimBtn.disabled = true; const orig = batchSimBtn.textContent;
-      for (let i = 0; i < realSamples.length; i++) { batchSimBtn.textContent = `Inspecting ${i + 1}/${realSamples.length}...`; await inspectBlob(await (await fetch(`/real-samples/${encodeURIComponent(realSamples[i])}`)).blob(), realSamples[i]); }
-      batchSimBtn.textContent = orig; batchSimBtn.disabled = false;
+      if (batchRunning) { batchAbort = true; return; }
+      switchView("inspect"); batchRunning = true; batchAbort = false; const orig = batchSimBtn.textContent;
+      for (let i = 0; i < realSamples.length; i++) {
+        if (batchAbort) break;
+        batchSimBtn.textContent = `Stop (${i + 1}/${realSamples.length})`;
+        await inspectBlob(await (await fetch(`/real-samples/${encodeURIComponent(realSamples[i])}`)).blob(), realSamples[i]);
+      }
+      batchRunning = false; batchAbort = false; batchSimBtn.textContent = orig;
     });
     document.getElementById("sampleCleanBtn").addEventListener("click", async () => { await inspectBlob(await (await fetch(`/sample-pcb?defect_free=true&seed=${Date.now()}`)).blob(), "sample_clean_pcb.jpg"); });
 

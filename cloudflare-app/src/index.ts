@@ -46,14 +46,10 @@ const MODEL_METADATA = {
 	],
 };
 
-const REAL_SAMPLES = [
-	"real_pcb_01.jpg",
-	"real_pcb_02.jpg",
-	"real_pcb_03.jpg",
-	"real_pcb_04.jpg",
-	"real_pcb_05.jpg",
-	"real_pcb_06.jpg",
-];
+const REAL_SAMPLES = Array.from(
+	{ length: 30 },
+	(_, i) => `real_pcb_${String(i + 1).padStart(2, "0")}.jpg`,
+);
 
 function jsonResponse(payload: unknown, status = 200): Response {
 	return new Response(JSON.stringify(payload, null, 2), {
