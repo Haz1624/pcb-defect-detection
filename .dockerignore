@@ -10,6 +10,7 @@ runs
 mlruns
 mlflow.db
 *.pt
+artifacts/models/best.onnx
 artifacts/models/best_int8.onnx
 tests
 docs

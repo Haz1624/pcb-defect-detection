@@ -32,12 +32,13 @@ from vision_inspect.api.schemas import (
     LatencyBreakdown,
     PredictionResponse,
 )
-from vision_inspect.config import ServingSettings, load_serving_settings
+from vision_inspect.config import PROJECT_ROOT, ServingSettings, load_serving_settings
 from vision_inspect.data.generate_pcb_dataset import generate_pcb_sample
 from vision_inspect.inference.engine import InferenceResult, VisionInspectionEngine
 from vision_inspect.inference.visualizer import render_annotated_image
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+SAMPLES_DIR = PROJECT_ROOT / "artifacts" / "samples"
 
 
 def _decode_image_bytes(raw_bytes: bytes) -> np.ndarray:
@@ -174,6 +175,25 @@ def create_app(settings: ServingSettings | None = None) -> FastAPI:
         proc = psutil.Process()
         PROCESS_MEMORY_MB.set(proc.memory_info().rss / (1024 * 1024))
         return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+    @app.get("/real-samples", tags=["Demo"])
+    def list_real_samples() -> dict[str, Any]:
+        """List unseen held-out real SMT/PCB test photographs bundled for live QA demos."""
+        if not SAMPLES_DIR.exists():
+            return {"count": 0, "samples": []}
+        files = sorted(p.name for p in SAMPLES_DIR.glob("real_pcb_*.jpg"))
+        return {"count": len(files), "samples": files}
+
+    @app.get("/real-samples/{sample_name}", tags=["Demo"])
+    def get_real_sample(sample_name: str) -> Response:
+        """Serve one unseen real SMT/PCB test photograph by filename."""
+        safe_name = Path(sample_name).name
+        if not safe_name.startswith("real_pcb_") or not safe_name.endswith(".jpg"):
+            raise HTTPException(status_code=400, detail="Invalid sample filename.")
+        target = SAMPLES_DIR / safe_name
+        if not target.exists():
+            raise HTTPException(status_code=404, detail="Sample PCB image not found.")
+        return Response(content=target.read_bytes(), media_type="image/jpeg")
 
     @app.get("/sample-pcb", tags=["Demo"])
     def sample_pcb(

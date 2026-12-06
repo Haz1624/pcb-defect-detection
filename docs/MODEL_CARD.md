@@ -32,25 +32,27 @@
 
 ## 4. Benchmark & Evaluation Results
 
-### Validation Accuracy (Synthetic PCB Validation Set — 15 Epochs, RTX 3050 Ti)
+### Validation Accuracy (Real SMT/PCB Dataset — `keremberke/pcb-defect-segmentation`, RTX 3050 Ti)
 | Metric | Measured Value | Notes |
 |---|---:|---|
-| **Training Time** | `97.04 s` | `yolo11n`, `batch=8`, AMP FP16 on 4 GB VRAM |
-| **Precision** | **99.19%** (`0.99187`) | Logged in MLflow & `training_report.json` |
-| **Recall** | **99.90%** (`0.99898`) | Critical defect sensitivity verified |
-| **mAP@50** | **100.0%** (`1.00000`) | Synthetic multi-palette validation split |
-| **mAP@50-95** | **88.85%** (`0.88854`) | Tight bounding-box localization accuracy |
+| **Dataset** | 189 real PCB photos (128 train / 25 val / 36 test) | 459 labeled real SMT defects (CC BY 4.0) |
+| **Training Time** | `133.8 s` (Early-stopped @ epoch 57, best @ 47) | `yolo11n`, `batch=8`, AMP FP16, `1.55 GB` peak VRAM |
+| **Overall Precision** | **79.1%** (`0.791`) | Real unseen validation split |
+| **Overall mAP@50 / mAP@50-95** | **50.2% / 38.0%** | Across imbalanced real classes |
+| **`incorrect_installation` mAP@50** | **79.1%** (**85.2% Recall**, 30 instances) | Strongest real-world defect class |
+| **`dry_joint` Precision** | **88.9%** (9 instances) | High precision on cold/dry solder joints |
+| **`short_circuit` Precision** | **78.5%** (15 instances) | Detects real solder bridges across pins |
 
 ### Hardware Inference Benchmark (Windows 11, 16-Core Intel CPU, RTX 3050 Ti 4 GB, 640x640, 40 Iterations)
 | Runtime | Model | Size (MB) | Mean (ms) | p50 (ms) | p95 (ms) | p99 (ms) | Throughput (FPS) |
 |---|---|---:|---:|---:|---:|---:|---:|
-| PyTorch Ultralytics (CUDA) | `best.pt` | 5.25 | 11.52 | 10.39 | 18.79 | 19.08 | **86.82** |
-| ONNX Runtime (CPU, FP32) | `best_fp32.onnx` | 10.17 | 25.26 | 26.40 | 30.19 | 30.69 | **39.58** |
-| PyTorch Ultralytics (CPU) | `best.pt` | 5.25 | 35.03 | 35.71 | 41.62 | 43.34 | **28.54** |
-| ONNX Runtime (CPU, INT8) | `best_int8.onnx` | **2.89** (-71.6%) | 46.69 | 46.22 | 51.56 | 52.91 | **21.42** |
+| PyTorch Ultralytics (CUDA) | `best.pt` | 5.24 | 10.87 | 10.80 | 11.89 | 12.46 | **91.96** |
+| ONNX Runtime (CPU, FP32) | `best_fp32.onnx` | 10.17 | 28.14 | 28.86 | 31.27 | 32.13 | **35.54** |
+| PyTorch Ultralytics (CPU) | `best.pt` | 5.24 | 40.09 | 40.06 | 43.17 | 45.81 | **24.94** |
+| ONNX Runtime (CPU, INT8) | `best_int8.onnx` | **2.89** (-71.6%) | 53.11 | 53.10 | 58.23 | 60.39 | **18.83** |
 
 **Systems Engineering Takeaways:**
-- Exporting to pure **ONNX Runtime FP32 (CPU)** improved CPU throughput by **+38.7%** (`28.54 -> 39.58 FPS`) and reduced p95 latency by **27.5%** (`41.62 ms -> 30.19 ms`) while eliminating PyTorch from the serving container.
+- Exporting to pure **ONNX Runtime FP32 (CPU)** improved CPU throughput by **+42.5%** (`24.94 -> 35.54 FPS`) and reduced p95 latency by **27.6%** (`43.17 ms -> 31.27 ms`) while eliminating PyTorch from the serving container.
 - **Dynamic INT8 quantization** reduced artifact size by **71.6%** (`10.17 MB -> 2.89 MB`) for flash-constrained edge storage, while exposing dynamic dequantization overhead on x86 conv layers — demonstrating why empirical hardware profiling guides runtime selection (`best_fp32.onnx` selected for latency-critical CPU serving).
 
 ---

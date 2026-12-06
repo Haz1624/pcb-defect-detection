@@ -1,6 +1,6 @@
 {
   "source_weights": "D:\\antigravity\\vision-inspect-ai\\artifacts\\models\\best.pt",
-  "pytorch_size_mb": 5.25,
+  "pytorch_size_mb": 5.24,
   "onnx_fp32_path": "D:\\antigravity\\vision-inspect-ai\\artifacts\\models\\best_fp32.onnx",
   "onnx_fp32_size_mb": 10.17,
   "opset": 17,

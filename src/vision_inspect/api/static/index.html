@@ -206,14 +206,14 @@
           Upload PCB Image
           <input type="file" id="fileInput" accept="image/*" />
         </label>
-        <button class="primary" id="sampleDefectBtn">Test Defective PCB</button>
-        <button id="sampleCleanBtn">Test Clean PCB</button>
+        <button class="primary" id="realSampleBtn">Test Real PCB Photo (1/8)</button>
+        <button id="sampleCleanBtn">Test Clean Board</button>
       </div>
 
       <div class="sliders">
         <div class="slider-group">
-          <label>Confidence Threshold <strong id="confVal">0.35</strong></label>
-          <input type="range" id="confSlider" min="0.10" max="0.90" step="0.05" value="0.35" />
+          <label>Confidence Threshold <strong id="confVal">0.25</strong></label>
+          <input type="range" id="confSlider" min="0.10" max="0.90" step="0.05" value="0.25" />
         </div>
         <div class="slider-group">
           <label>NMS IoU Threshold <strong id="iouVal">0.45</strong></label>
@@ -223,7 +223,7 @@
 
       <div class="viewport" id="viewport">
         <div class="placeholder">
-          Upload a PCB photo or click <strong>Test Defective PCB</strong> to run real-time inspection.
+          Upload a real SMT/PCB photo or click <strong>Test Real PCB Photo</strong> to run live ONNX defect detection on unseen test boards.
         </div>
       </div>
     </section>
@@ -345,9 +345,32 @@
       if (file) await inspectBlob(file, file.name);
     });
 
-    document.getElementById("sampleDefectBtn").addEventListener("click", async () => {
-      const res = await fetch(`/sample-pcb?defect_free=false&seed=${Date.now()}`);
-      await inspectBlob(await res.blob(), "sample_defective_pcb.jpg");
+    let realSamples = [];
+    let realIdx = 0;
+    const realSampleBtn = document.getElementById("realSampleBtn");
+
+    async function loadRealSampleList() {
+      try {
+        const res = await fetch("/real-samples");
+        const data = await res.json();
+        realSamples = data.samples || [];
+        if (realSamples.length) {
+          realSampleBtn.textContent = `Test Real PCB Photo (1/${realSamples.length})`;
+        }
+      } catch (err) {}
+    }
+
+    realSampleBtn.addEventListener("click", async () => {
+      if (!realSamples.length) {
+        const res = await fetch(`/sample-pcb?defect_free=false&seed=${Date.now()}`);
+        await inspectBlob(await res.blob(), "sample_defective_pcb.jpg");
+        return;
+      }
+      const fname = realSamples[realIdx % realSamples.length];
+      realIdx = (realIdx + 1) % realSamples.length;
+      realSampleBtn.textContent = `Test Real PCB Photo (${realIdx + 1}/${realSamples.length})`;
+      const res = await fetch(`/real-samples/${encodeURIComponent(fname)}`);
+      await inspectBlob(await res.blob(), fname);
     });
 
     document.getElementById("sampleCleanBtn").addEventListener("click", async () => {
@@ -355,6 +378,7 @@
       await inspectBlob(await res.blob(), "sample_clean_pcb.jpg");
     });
 
+    loadRealSampleList();
     refreshHealth();
   </script>
 </body>

@@ -76,8 +76,8 @@ def train_model(
             import mlflow
 
             mlflow_mod = mlflow
-            tracking_uri = (PROJECT_ROOT / "mlruns").resolve().as_uri()
-            mlflow.set_tracking_uri(tracking_uri)
+            db_path = (PROJECT_ROOT / "mlflow.db").resolve().as_posix()
+            mlflow.set_tracking_uri(f"sqlite:///{db_path}")
             mlflow.set_experiment(proj_cfg.get("experiment_name", "pcb-defect-detection"))
         except Exception as exc:  # pragma: no cover
             print(f"[Train] MLflow disabled due to error: {exc}")

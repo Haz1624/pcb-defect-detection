@@ -1,26 +1,24 @@
-# Inference Serving Configuration
+# Inference Serving Configuration (Real SMT/PCB Defect Model — keremberke/pcb-defect-segmentation)
 model:
   path: "artifacts/models/best_fp32.onnx"
-  version: "1.0.0"
+  version: "2.0.0-real-pcb"
   input_size: 640
-  conf_threshold: 0.35
+  conf_threshold: 0.25
   iou_threshold: 0.45
   device: "auto" # "auto" (prefers CUDAExecutionProvider, falls back to CPU), "cuda", or "cpu"
   classes:
-    - missing_hole
-    - mouse_bite
-    - open_circuit
+    - dry_joint
+    - incorrect_installation
+    - pcb_damage
     - short_circuit
-    - spurious_copper
-    - missing_component
 
 qa_policy:
-  # Any detected defect triggers FAIL; customize critical classes or max allowed defects per board
+  # Any detected defect triggers FAIL; critical defects are flagged separately
   max_allowed_defects: 0
   critical_classes:
-    - open_circuit
     - short_circuit
-    - missing_component
+    - pcb_damage
+    - incorrect_installation
 
 server:
   host: "0.0.0.0"

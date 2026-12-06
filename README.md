@@ -42,16 +42,18 @@ Dataset Generator (YOLO) ─▶ PyTorch/YOLO11n Trainer (CUDA + MLflow)
 
 ---
 
-## Verified Benchmark Results (NVIDIA RTX 3050 Ti 4 GB / 16-Core Intel CPU)
+## Verified Benchmark Results (Real SMT PCB Dataset · RTX 3050 Ti 4 GB / 16-Core Intel CPU)
 
-Trained `yolo11n` for 15 epochs in **97.0 s** (`batch=8`, AMP FP16), achieving **99.19% Precision**, **99.90% Recall**, **100.0% mAP@50**, and **88.85% mAP@50-95** on the 6-class PCB validation split:
+Trained `yolo11n` on the real-world **Hugging Face SMT/PCB Defect Dataset** (`keremberke/pcb-defect-segmentation`, CC BY 4.0 — **189 real PCB photos, 459 labeled defects** across `dry_joint`, `incorrect_installation`, `pcb_damage`, and `short_circuit`) in **133.8 s** (`batch=8`, AMP FP16, `1.55 GB` peak VRAM), achieving **79.1% Precision**, **50.2% overall mAP@50**, and **79.1% mAP@50 / 85.2% Recall on `incorrect_installation`**:
 
 | Runtime | Model | Size (MB) | Mean (ms) | p95 (ms) | Throughput (FPS) |
 |---|---|---:|---:|---:|---:|
-| PyTorch Ultralytics (CUDA) | `best.pt` | 5.25 | 11.52 | 18.79 | **86.82** |
-| ONNX Runtime (CPU, FP32) | `best_fp32.onnx` | 10.17 | 25.26 | 30.19 | **39.58** (+38.7% vs PyTorch CPU) |
-| PyTorch Ultralytics (CPU) | `best.pt` | 5.25 | 35.03 | 41.62 | **28.54** |
-| ONNX Runtime (CPU, INT8) | `best_int8.onnx` | **2.89** (-71.6%) | 46.69 | 51.56 | **21.42** |
+| PyTorch Ultralytics (CUDA) | `best.pt` | 5.24 | 10.87 | 11.89 | **91.96** |
+| ONNX Runtime (CPU, FP32) | `best_fp32.onnx` | 10.17 | 28.14 | 31.27 | **35.54** (+42.5% vs PyTorch CPU) |
+| PyTorch Ultralytics (CPU) | `best.pt` | 5.24 | 40.09 | 43.17 | **24.94** |
+| ONNX Runtime (CPU, INT8) | `best_int8.onnx` | **2.89** (-71.6%) | 53.11 | 58.23 | **18.83** |
+
+*(Also includes a synthetic 6-class PCB dataset generator in `src/vision_inspect/data/generate_pcb_dataset.py` for offline pipeline testing.)*
 
 ---
 
