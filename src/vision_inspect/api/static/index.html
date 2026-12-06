@@ -282,8 +282,26 @@
     const confVal = document.getElementById("confVal");
     const iouVal = document.getElementById("iouVal");
 
-    confSlider.addEventListener("input", () => { confVal.textContent = Number(confSlider.value).toFixed(2); });
-    iouSlider.addEventListener("input", () => { iouVal.textContent = Number(iouSlider.value).toFixed(2); });
+    let lastBlob = null;
+    let lastFilename = "pcb.jpg";
+    let sliderTimer = null;
+
+    function scheduleReinspect() {
+      if (!lastBlob) return;
+      clearTimeout(sliderTimer);
+      sliderTimer = setTimeout(() => {
+        inspectBlob(lastBlob, lastFilename);
+      }, 180);
+    }
+
+    confSlider.addEventListener("input", () => {
+      confVal.textContent = Number(confSlider.value).toFixed(2);
+      scheduleReinspect();
+    });
+    iouSlider.addEventListener("input", () => {
+      iouVal.textContent = Number(iouSlider.value).toFixed(2);
+      scheduleReinspect();
+    });
 
     async function refreshHealth() {
       try {
@@ -298,6 +316,8 @@
     }
 
     async function inspectBlob(blob, filename = "pcb.jpg") {
+      lastBlob = blob;
+      lastFilename = filename;
       const form = new FormData();
       form.append("file", blob, filename);
       const url = `/predict?conf=${confSlider.value}&iou=${iouSlider.value}&include_annotated=true`;
