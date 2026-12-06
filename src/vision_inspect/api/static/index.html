@@ -31,6 +31,8 @@
       --fail: #b91c1c;
       --fail-bg: #fef2f2;
       --fail-border: #fecaca;
+      --seg-pre: #94a3b8;
+      --seg-post: #334155;
 
       --r-card: 10px;
       --r-control: 6px;
@@ -62,13 +64,15 @@
       --fail: #f87171;
       --fail-bg: rgba(239, 68, 68, 0.12);
       --fail-border: rgba(239, 68, 68, 0.32);
+      --seg-pre: #64748b;
+      --seg-post: #cbd5e1;
       --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
     }
 
     .icon-btn { width: 38px; height: 38px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 
     *, *::before, *::after { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; }
+    html, body { margin: 0; padding: 0; overflow-x: clip; }
     body {
       font-family: var(--font-sans);
       background: var(--bg);
@@ -128,6 +132,8 @@
     }
     .brand-title { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
     .brand-sub { font-size: 12px; color: var(--muted); }
+    .drawer-close-btn { display: none; margin-left: auto; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: var(--r-control); background: var(--surface); color: var(--ink); align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
+    .drawer-close-btn:hover { background: var(--surface-subtle); }
 
     .sidebar-nav { padding: 16px 12px; flex: 1; display: flex; flex-direction: column; gap: 4px; }
     .nav-group-label { font-size: 12px; font-weight: 500; color: var(--muted); padding: 8px 10px 4px; }
@@ -196,6 +202,7 @@
     .page-heading { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .page-meta { font-size: 13px; color: var(--muted); white-space: nowrap; }
     .topbar-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .topbar-cta-group { display: flex; align-items: center; gap: 10px; }
 
     .btn {
       display: inline-flex;
@@ -233,12 +240,13 @@
     .kpi-value { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.15; }
     .kpi-sub { font-size: 12.5px; color: var(--muted); margin-top: 6px; font-variant-numeric: tabular-nums; }
 
-    .workspace-grid { display: grid; grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr); gap: 20px; align-items: start; margin-bottom: 20px; }
+    .workspace-grid { display: grid; grid-template-columns: minmax(0, 1.30fr) minmax(0, 1fr); gap: 20px; align-items: start; margin-bottom: 20px; }
     .analytics-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 20px; align-items: start; }
     .spec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
 
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); box-shadow: var(--shadow-card); overflow: hidden; }
     .card-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .card-header > div:first-child { min-width: 0; }
     .card-title { font-size: 14.5px; font-weight: 600; color: var(--ink); letter-spacing: -0.01em; }
     .card-subtitle { font-size: 12.5px; color: var(--muted); }
     .card-body { padding: 20px; }
@@ -282,15 +290,19 @@
     .latency-head span { font-size: 13px; font-weight: 500; color: var(--ink-secondary); }
     .latency-head strong { font-family: var(--font-mono); font-size: 13px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
     .latency-track { display: flex; height: 7px; border-radius: 999px; overflow: hidden; background: var(--surface-subtle); margin-bottom: 10px; }
-    .seg-pre { background: #94a3b8; }
+    .seg-pre { background: var(--seg-pre); }
     .seg-inf { background: var(--accent); }
-    .seg-post { background: #334155; }
+    .seg-post { background: var(--seg-post); }
     .latency-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; font-size: 12px; color: var(--muted); }
     .latency-metrics strong { display: block; font-family: var(--font-mono); font-size: 12.5px; color: var(--ink); font-weight: 500; margin-top: 2px; }
     .swatch { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
 
     .table-head-label { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 13px; font-weight: 600; }
-    .table-wrap { overflow-x: auto; max-height: 230px; overflow-y: auto; }
+    .table-wrap { overflow-x: auto; max-height: 230px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .table-wrap-unbounded { max-height: none; overflow-y: visible; }
+    .table-wrap-unbounded th, .table-wrap-unbounded td { white-space: nowrap; }
+    .anomalies-table th, .anomalies-table td { padding: 8px 8px; }
+    .anomalies-table .td-mono { font-size: 11.5px; letter-spacing: -0.02em; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th { text-align: left; font-size: 12px; font-weight: 500; color: var(--muted); padding: 8px 10px; background: var(--surface-subtle); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); position: sticky; top: 0; }
     td { padding: 9px 10px; border-bottom: 1px solid var(--border); color: var(--ink-secondary); font-variant-numeric: tabular-nums; }
@@ -310,22 +322,50 @@
 
     @media (max-width: 1080px) { .workspace-grid, .analytics-grid, .spec-grid { grid-template-columns: 1fr; } }
     @media (max-width: 900px) {
-      .sidebar { transform: translateX(-100%); }
+      .sidebar { width: min(290px, 84vw); transform: translateX(-100%); }
       .sidebar.open { transform: translateX(0); }
+      .sidebar-brand { padding: 0 14px 0 18px; }
+      .drawer-close-btn { display: inline-flex; }
+      .nav-item { min-height: 44px; }
+      .sidebar-links { gap: 2px 14px; }
+      .sidebar-links a { min-height: 44px; display: inline-flex; align-items: center; }
       .main-col { margin-left: 0; }
-      .menu-btn { display: inline-flex; }
-      .topbar { padding: 0 16px; }
-      .content { padding: 18px 16px 32px; }
+      .topbar { height: auto; padding: 10px 16px 12px; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; grid-template-rows: 44px auto; gap: 10px; align-items: center; }
+      .topbar-left, .topbar-actions { display: contents; }
+      .menu-btn { display: inline-flex; grid-column: 1; grid-row: 1; width: 44px; height: 44px; }
+      .page-heading { grid-column: 2; grid-row: 1; font-size: 15.5px; min-width: 0; padding: 0 4px; }
       .page-meta { display: none; }
+      #themeToggleBtn { grid-column: 3; grid-row: 1; width: 44px; height: 44px; justify-self: end; }
+      .topbar-cta-group { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: minmax(110px, 0.85fr) minmax(0, 1.15fr); gap: 8px; width: 100%; }
+      .topbar-cta-group .btn { width: 100%; min-height: 44px; padding: 0 10px; font-size: 13px; }
+      .content { padding: 16px 16px max(32px, env(safe-area-inset-bottom)); }
     }
     @media (max-width: 640px) {
-      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-      .kpi-card { padding: 14px 15px; }
-      .kpi-value { font-size: 22px; }
-      .threshold-row { grid-template-columns: 1fr; gap: 14px; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+      .kpi-card { padding: 13px 14px; }
+      .kpi-label { font-size: 12px; margin-bottom: 5px; }
+      .kpi-value { font-size: 21px; }
+      .kpi-sub { font-size: 11.5px; }
+      .card-header { padding: 14px 15px; flex-wrap: nowrap; align-items: center; gap: 10px; }
+      .card-header-viewport { flex-direction: column; align-items: stretch; gap: 10px; }
+      .card-header-viewport .toolbar-left { width: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+      .card-body { padding: 15px; }
+      .btn-sm { min-height: 44px; padding: 0 12px; font-size: 13px; flex-shrink: 0; }
+      .seg-group { min-height: 44px; align-items: center; padding: 3px; flex-shrink: 0; }
+      .seg-btn { min-height: 36px; padding: 0 11px; font-size: 12.5px; }
+      .threshold-row { grid-template-columns: 1fr; gap: 12px; }
+      .control-field input[type="range"] { min-height: 44px; }
       .pareto-item { grid-template-columns: 1fr auto; row-gap: 5px; }
       .pareto-bar-bg { grid-column: 1 / -1; order: 3; }
       th, td { padding: 8px 7px; font-size: 12px; }
+      .anomalies-table th, .anomalies-table td { padding: 7px 6px; font-size: 11.5px; }
+      .anomalies-table .td-mono { font-size: 11px; }
+    }
+    @media (max-width: 480px) { .col-hide-sm { display: none; } }
+    @media (max-width: 350px) {
+      .topbar-cta-group { grid-template-columns: 1fr; }
+      .card-header-viewport .toolbar-left .btn-sm { flex: 1 1 100%; }
+      .card-header-viewport .seg-group { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
     }
   </style>
 </head>
@@ -347,6 +387,9 @@
           <div class="brand-title">VisionInspect</div>
           <div class="brand-sub">FastAPI AOI Server</div>
         </div>
+        <button class="drawer-close-btn" id="drawerCloseBtn" aria-label="Close navigation menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
       </div>
 
       <nav class="sidebar-nav">
@@ -401,11 +444,13 @@
             <svg id="themeIconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
             <svg id="themeIconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
           </button>
-          <label class="btn btn-secondary">
-            Upload PCB
-            <input type="file" id="fileInput" accept="image/*" />
-          </label>
-          <button class="btn btn-primary" id="batchSimBtn">Run 30-board batch</button>
+          <div class="topbar-cta-group">
+            <label class="btn btn-secondary">
+              Upload PCB
+              <input type="file" id="fileInput" accept="image/*" />
+            </label>
+            <button class="btn btn-primary" id="batchSimBtn">Run 30-board batch</button>
+          </div>
         </div>
       </header>
 
@@ -436,13 +481,13 @@
 
           <div class="workspace-grid">
             <div class="card">
-              <div class="card-header">
+              <div class="card-header card-header-viewport">
                 <div>
                   <div class="card-title">Inspection viewport</div>
                   <div class="card-subtitle" id="currentBoardName">No board selected</div>
                 </div>
                 <div class="toolbar-left">
-                  <button class="btn btn-secondary btn-sm" id="realSampleBtn">Test sample (1/6)</button>
+                  <button class="btn btn-secondary btn-sm" id="realSampleBtn">Test sample (1/30)</button>
                   <button class="btn btn-secondary btn-sm" id="sampleCleanBtn">Clean board</button>
                   <div class="seg-group" role="group" aria-label="Overlay mode">
                     <button class="seg-btn active" id="segAnnotated" disabled>Annotated</button>
@@ -453,7 +498,7 @@
               <div class="card-body">
                 <div class="viewport-frame" id="viewport">
                   <div class="viewport-empty">
-                    Click <strong>Test sample (1/6)</strong>, <strong>Run 6-board batch</strong>, or upload a PCB photograph.
+                    Click <strong>Test sample (1/30)</strong>, <strong>Run 30-board batch</strong>, or upload a PCB photograph.
                   </div>
                 </div>
                 <div class="threshold-row">
@@ -501,9 +546,9 @@
                     <div class="seg-post" id="barPost" style="width: 5%"></div>
                   </div>
                   <div class="latency-metrics">
-                    <div><span class="swatch" style="background:#94a3b8"></span>Preprocess<strong id="preMs">-- ms</strong></div>
+                    <div><span class="swatch" style="background:var(--seg-pre)"></span>Preprocess<strong id="preMs">-- ms</strong></div>
                     <div><span class="swatch" style="background:var(--accent)"></span>ONNX Runtime<strong id="inferMs">-- ms</strong></div>
-                    <div><span class="swatch" style="background:#334155"></span>NMS<strong id="postMs">-- ms</strong></div>
+                    <div><span class="swatch" style="background:var(--seg-post)"></span>NMS<strong id="postMs">-- ms</strong></div>
                   </div>
                 </div>
                 <div class="table-head-label">
@@ -511,8 +556,8 @@
                   <span class="card-subtitle" id="defectCount">0 found</span>
                 </div>
                 <div class="table-wrap">
-                  <table>
-                    <thead><tr><th>Defect class</th><th>Confidence</th><th>Box (px)</th></tr></thead>
+                  <table class="anomalies-table">
+                    <thead><tr><th>Defect class</th><th>Conf</th><th>Box (px)</th></tr></thead>
                     <tbody id="detTable"><tr><td colspan="3" class="empty-cell">No detections yet.</td></tr></tbody>
                   </table>
                 </div>
@@ -545,7 +590,7 @@
               <div class="card-body" style="padding: 0;">
                 <div class="table-wrap" style="max-height: 250px;">
                   <table>
-                    <thead><tr><th>Time</th><th>Board</th><th>Status</th><th>Defects</th><th>Inference</th></tr></thead>
+                    <thead><tr><th class="col-hide-sm">Time</th><th>Board</th><th>Status</th><th>Defects</th><th>Inference</th></tr></thead>
                     <tbody id="historyTable"><tr><td colspan="5" class="empty-cell">No boards inspected yet.</td></tr></tbody>
                   </table>
                 </div>
@@ -585,28 +630,32 @@
             <div class="card">
               <div class="card-header"><div><div class="card-title">Model progression</div><div class="card-subtitle">687 unseen real PCB validation boards</div></div></div>
               <div class="card-body" style="padding: 0;">
-                <table>
-                  <thead><tr><th>Release</th><th>Architecture</th><th>Dataset</th><th>Precision</th><th>Recall</th><th>mAP@50</th></tr></thead>
-                  <tbody>
-                    <tr><td class="td-mono">v2.0</td><td>YOLO11n (2.6M)</td><td>189 real PCBs</td><td>79.1%</td><td>48.4%</td><td>50.2%</td></tr>
-                    <tr><td class="td-mono">v3.0</td><td>YOLO11n (2.6M)</td><td>5,209 real PCBs</td><td>68.2%</td><td>71.0%</td><td>71.1%</td></tr>
-                    <tr><td class="td-mono td-strong">v4.0</td><td class="td-strong">YOLO26s (9.5M)</td><td class="td-strong">5,209 real PCBs</td><td class="td-strong">74.8%</td><td class="td-strong">78.5%</td><td class="td-strong">81.2%</td></tr>
-                  </tbody>
-                </table>
+                <div class="table-wrap table-wrap-unbounded">
+                  <table>
+                    <thead><tr><th>Release</th><th>Architecture</th><th>Dataset</th><th>Precision</th><th>Recall</th><th>mAP@50</th></tr></thead>
+                    <tbody>
+                      <tr><td class="td-mono">v2.0</td><td>YOLO11n (2.6M)</td><td>189 real PCBs</td><td>79.1%</td><td>48.4%</td><td>50.2%</td></tr>
+                      <tr><td class="td-mono">v3.0</td><td>YOLO11n (2.6M)</td><td>5,209 real PCBs</td><td>68.2%</td><td>71.0%</td><td>71.1%</td></tr>
+                      <tr><td class="td-mono td-strong">v4.0</td><td class="td-strong">YOLO26s (9.5M)</td><td class="td-strong">5,209 real PCBs</td><td class="td-strong">74.8%</td><td class="td-strong">78.5%</td><td class="td-strong">81.2%</td></tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
             <div class="card">
               <div class="card-header"><div><div class="card-title">Hardware inference benchmarks</div><div class="card-subtitle">YOLO26s · 640x640 · RTX 3050 Ti &amp; 16-core CPU</div></div></div>
               <div class="card-body" style="padding: 0;">
-                <table>
-                  <thead><tr><th>Runtime</th><th>Artifact</th><th>Size</th><th>p95</th><th>FPS</th></tr></thead>
-                  <tbody>
-                    <tr><td class="td-strong">PyTorch CUDA</td><td class="td-mono">best.pt</td><td>19.38 MB</td><td>13.3 ms</td><td class="td-strong">79.6</td></tr>
-                    <tr><td class="td-strong">ONNX CPU (FP32)</td><td class="td-mono">best_fp32.onnx</td><td>36.40 MB</td><td>66.1 ms</td><td class="td-strong">16.6</td></tr>
-                    <tr><td>PyTorch CPU</td><td class="td-mono">best.pt</td><td>19.38 MB</td><td>85.0 ms</td><td>12.8</td></tr>
-                    <tr><td class="td-strong">ONNX INT8 (Edge)</td><td class="td-mono">best_int8.onnx</td><td class="td-strong">9.51 MB</td><td>106.0 ms</td><td>10.3</td></tr>
-                  </tbody>
-                </table>
+                <div class="table-wrap table-wrap-unbounded">
+                  <table>
+                    <thead><tr><th>Runtime</th><th>Artifact</th><th>Size</th><th>p95</th><th>FPS</th></tr></thead>
+                    <tbody>
+                      <tr><td class="td-strong">PyTorch CUDA</td><td class="td-mono">best.pt</td><td>19.38 MB</td><td>13.3 ms</td><td class="td-strong">79.6</td></tr>
+                      <tr><td class="td-strong">ONNX CPU (FP32)</td><td class="td-mono">best_fp32.onnx</td><td>36.40 MB</td><td>66.1 ms</td><td class="td-strong">16.6</td></tr>
+                      <tr><td>PyTorch CPU</td><td class="td-mono">best.pt</td><td>19.38 MB</td><td>85.0 ms</td><td>12.8</td></tr>
+                      <tr><td class="td-strong">ONNX INT8 (Edge)</td><td class="td-mono">best_int8.onnx</td><td class="td-strong">9.51 MB</td><td>106.0 ms</td><td>10.3</td></tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           </div>
@@ -675,7 +724,9 @@
     }
     document.querySelectorAll(".nav-item[data-view]").forEach(b => b.addEventListener("click", () => switchView(b.dataset.view)));
     menuBtn.addEventListener("click", () => { sidebar.classList.toggle("open"); backdrop.classList.toggle("open"); });
+    document.getElementById("drawerCloseBtn").addEventListener("click", () => { sidebar.classList.remove("open"); backdrop.classList.remove("open"); });
     backdrop.addEventListener("click", () => { sidebar.classList.remove("open"); backdrop.classList.remove("open"); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && sidebar.classList.contains("open")) { sidebar.classList.remove("open"); backdrop.classList.remove("open"); } });
 
     function renderSessionAnalytics() {
       document.getElementById("kpiTotal").textContent = session.inspected;
@@ -704,7 +755,7 @@
         document.getElementById("historyTable").innerHTML = `<tr><td colspan="5" class="empty-cell">No boards inspected yet.</td></tr>`;
         document.getElementById("historyTableFull").innerHTML = `<tr><td colspan="6" class="empty-cell">No boards inspected yet.</td></tr>`;
       } else {
-        document.getElementById("historyTable").innerHTML = session.history.slice(0, 15).map(h => `<tr><td class="td-mono">${h.time}</td><td class="td-strong">${h.board}</td><td><span class="status-badge ${h.qa}" style="padding:2px 8px; font-size:11.5px;">${h.qa}</span></td><td>${h.defects}</td><td class="td-mono">${h.inferMs} ms</td></tr>`).join("");
+        document.getElementById("historyTable").innerHTML = session.history.slice(0, 15).map(h => `<tr><td class="td-mono col-hide-sm">${h.time}</td><td class="td-strong">${h.board}</td><td><span class="status-badge ${h.qa}" style="padding:2px 8px; font-size:11.5px;">${h.qa}</span></td><td>${h.defects}</td><td class="td-mono">${h.inferMs} ms</td></tr>`).join("");
         document.getElementById("historyTableFull").innerHTML = session.history.map(h => `<tr><td class="td-mono">${h.time}</td><td class="td-strong">${h.board}</td><td><span class="status-badge ${h.qa}" style="padding:2px 8px; font-size:11.5px;">${h.qa}</span></td><td>${h.defects}</td><td class="td-mono">${h.classes || "none"}</td><td class="td-mono">${h.inferMs} ms</td></tr>`).join("");
       }
     }
@@ -752,7 +803,7 @@
       document.getElementById("defectCount").textContent = `${data.defect_count} found`;
       document.getElementById("detTable").innerHTML = !data.detections.length
         ? `<tr><td colspan="3" class="empty-cell" style="color:var(--pass);">No defects detected.</td></tr>`
-        : data.detections.map(d => `<tr><td class="td-strong">${d.class_name}</td><td>${(d.confidence * 100).toFixed(1)}%</td><td class="td-mono">[${d.bbox.map(v => Math.round(v)).join(", ")}]</td></tr>`).join("");
+        : data.detections.map(d => `<tr><td class="td-strong">${d.class_name}</td><td class="td-nowrap">${(d.confidence * 100).toFixed(1)}%</td><td class="td-mono">[${d.bbox.map(v => Math.round(v)).join(",")}]</td></tr>`).join("");
       if (opts.recordHistory) {
         session.inspected += 1;
         if (data.qa_status === "PASS") session.passed += 1; else session.failed += 1;
