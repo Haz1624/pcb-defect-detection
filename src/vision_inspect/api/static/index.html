@@ -273,7 +273,7 @@
     </div>
     <div class="status-pills">
       <div class="pill">Engine: <strong id="engineMode">loading...</strong></div>
-      <div class="pill">Model: <strong id="modelVer">v3.0.0</strong></div>
+      <div class="pill">Model: <strong id="modelVer">v4.0.0-yolo26s-int8</strong></div>
       <div class="pill">Memory: <strong id="memInfo">-- MB</strong></div>
     </div>
   </header>
@@ -305,9 +305,9 @@
 
     <!-- Model Card & Hardware Benchmark Strip -->
     <div class="model-strip">
-      <div><strong>Model:</strong> YOLO11n ONNX FP32 (10.18 MB) · <strong>Dataset:</strong> 5,209 Real PCBs (14,101 defects, 9 classes)</div>
-      <div><strong>Accuracy:</strong> 71.1% mAP@50 · 97.4% <code>insufficient_solder</code> · 91.5% <code>missing_component</code> · 87.9% <code>solder_bridge</code></div>
-      <div><strong>Benchmarks:</strong> 80.0 FPS (RTX 3050 Ti CUDA) · 32.5 FPS (ONNX CPU)</div>
+      <div><strong>Model:</strong> YOLO26s INT8 ONNX (9.51 MB, -73.9% vs FP32) · <strong>Dataset:</strong> 5,209 Real PCBs (14,101 defects, 9 classes)</div>
+      <div><strong>Accuracy:</strong> 81.2% mAP@50 (+10.1% vs YOLO11n) · 97.1% <code>insufficient_solder</code> · 93.0% <code>shifted_component</code> · 92.1% <code>missing_component</code> · 89.5% <code>solder_bridge</code></div>
+      <div><strong>Benchmarks:</strong> 79.6 FPS (RTX 3050 Ti CUDA) · 16.6 FPS (ONNX CPU)</div>
     </div>
 
     <div class="grid-main">

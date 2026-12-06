@@ -1,7 +1,7 @@
-# Inference Serving Configuration (Real 5,209-Image PCB Solder & Assembly Model)
+# Inference Serving Configuration (YOLO26s INT8 — 5,209-Image Real PCB Solder & Assembly Model)
 model:
-  path: "artifacts/models/best_fp32.onnx"
-  version: "3.0.0-real-solder-5k"
+  path: "artifacts/models/best_int8.onnx"
+  version: "4.0.0-yolo26s-int8"
   input_size: 640
   conf_threshold: 0.30
   iou_threshold: 0.45

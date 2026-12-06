@@ -7,7 +7,7 @@
 [![ONNX Runtime](https://img.shields.io/badge/ONNX%20Runtime-CUDA%20%7C%20CPU%20%7C%20WASM-005CED)](src/vision_inspect/inference/engine.py)
 [![Docker](https://img.shields.io/badge/Docker-Production%20Ready-2496ED?logo=docker&logoColor=white)](Dockerfile)
 
-**Live Production Edge-AI App (Cloudflare Workers + ONNX Runtime Web):** https://vision-inspect-ai.haz1624.workers.dev/ (`$0/mo` serverless edge inference — runs real `best_fp32.onnx` in-browser via WebAssembly SIMD)
+**Live Production Edge-AI App (Cloudflare Workers + ONNX Runtime Web):** https://vision-inspect-ai.haz1624.workers.dev/ (`$0/mo` serverless edge inference — runs real quantized **`YOLO26s INT8` (9.51 MB)** in-browser via WebAssembly SIMD)
 
 **VisionInspect AI** is a production-grade computer vision and MLOps platform built for **automated industrial PCB quality inspection**. It covers the complete AI engineering lifecycle—from dataset generation and GPU-accelerated model training with MLflow, to ONNX/INT8 systems optimization, hardware benchmarking, containerized FastAPI deployment, Prometheus observability, and formal project management documentation.
 
@@ -42,21 +42,25 @@ Dataset Generator (YOLO) ─▶ PyTorch/YOLO11n Trainer (CUDA + MLflow)
 
 ---
 
-## Verified Benchmark Results (5,209-Image Real PCB Solder Dataset · RTX 3050 Ti / 16-Core Intel CPU)
+## Verified Model Iteration & Hardware Benchmarks (5,209 Real PCBs · RTX 3050 Ti)
 
-Trained `yolo11n` on the real-world **Hugging Face PCB Solder & Assembly Defect Dataset** (`ParsaVictor/pcb-solder-defect-detection` — **5,209 real PCB photos, 14,101 labeled defects** across 9 industrial classes) for 30 epochs (`batch=8`, AMP FP16, `1.58 GB` peak VRAM, logged in MLflow SQLite), achieving **71.1% overall mAP@50** and **71.0% Recall** across **687 unseen validation boards**:
-- **`insufficient_solder`:** **97.4% mAP@50** (98.9% Recall, 86.1% Precision)
-- **`missing_component`:** **91.5% mAP@50** (86.5% Recall, 81.3% Precision)
-- **`solder_bridge`:** **87.9% mAP@50** (84.5% Recall, 85.8% Precision)
-- **`excess_solder`:** **83.7% mAP@50** (80.2% Recall, 77.6% Precision)
-- **`shifted_component`:** **82.8% mAP@50** (87.1% Recall, 82.4% Precision)
+Trained and benchmarked on **5,209 real PCB photographs (14,101 labeled defects, 9 classes)** from `ParsaVictor/pcb-solder-defect-detection` across **687 unseen validation boards**, logged in MLflow SQLite:
 
+### Architecture Progression (`YOLO11n` → `YOLO26s`)
+| Model | Params | Peak VRAM | Precision | Recall | **mAP@50** | mAP@50-95 | CUDA FPS (RTX 3050 Ti) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `YOLO11n` (Baseline) | 2.6M | 1.58 GB | 68.2% | 71.0% | 71.1% | 43.3% | 80.0 FPS |
+| **`YOLO26s` (Production)** | **9.5M** | **1.98 GB** | **74.8%** (+6.6%) | **78.5%** (+7.5%) | **81.2% (+10.1%)** | **48.2%** (+4.9%) | **79.6 FPS** (`13.3 ms` p95) |
+
+**Top `YOLO26s` Per-Class Validation Accuracy:** `insufficient_solder` **97.1% mAP@50** (98.4% Recall) · `shifted_component` **93.0%** · `missing_component` **92.1%** · `solder_bridge` **89.5%** (93.3% Precision) · `excess_solder` **87.0%** · `physical_damage` **73.8%** (2× vs YOLO11n) · `burn` **48.6%** (2.4× vs YOLO11n).
+
+### `YOLO26s` Runtime & Quantization Benchmark (`640×640`, 40 Iterations)
 | Runtime | Model | Size (MB) | Mean (ms) | p95 (ms) | Throughput (FPS) |
 |---|---|---:|---:|---:|---:|
-| PyTorch Ultralytics (CUDA) | `best.pt` | 5.25 | 12.50 | 17.31 | **80.03** |
-| ONNX Runtime (CPU, FP32) | `best_fp32.onnx` | 10.18 | 30.78 | 34.08 | **32.49** (+34.5% vs PyTorch CPU) |
-| PyTorch Ultralytics (CPU) | `best.pt` | 5.25 | 41.40 | 45.64 | **24.16** |
-| ONNX Runtime (CPU, INT8) | `best_int8.onnx` | **2.89** (-71.6%) | 59.04 | 67.68 | **16.94** |
+| PyTorch Ultralytics (CUDA) | `best.pt` | 19.38 | 12.57 | 13.26 | **79.56** |
+| ONNX Runtime (CPU, FP32) | `best_fp32.onnx` | 36.40 | 60.29 | 66.08 | **16.59** (+29.8% vs PyTorch CPU) |
+| PyTorch Ultralytics (CPU) | `best.pt` | 19.38 | 78.23 | 84.97 | **12.78** |
+| ONNX Runtime (CPU, INT8) | `best_int8.onnx` | **9.51** (-73.9%) | 96.77 | 105.97 | **10.33** *(deployed on Cloudflare Edge)* |
 
 *(Also includes `prepare_large_solder_dataset.py`, `prepare_real_pcb_dataset.py`, and `generate_pcb_dataset.py` for reproducible dataset preparation.)*
 

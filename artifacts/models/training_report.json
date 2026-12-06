@@ -1,16 +1,16 @@
 {
-  "architecture": "yolo11n.pt",
+  "architecture": "yolo26s.pt",
   "device": "0",
   "epochs": 30,
-  "batch_size": 8,
+  "batch_size": 6,
   "img_size": 640,
-  "training_time_sec": 1528.42,
+  "training_time_sec": 2993.19,
   "best_weights": "D:\\antigravity\\vision-inspect-ai\\artifacts\\models\\best.pt",
   "metrics": {
-    "precision": 0.6815,
-    "recall": 0.7099,
-    "mAP50": 0.71147,
-    "mAP50-95": 0.43256,
-    "fitness": 0.43256
+    "precision": 0.74766,
+    "recall": 0.78473,
+    "mAP50": 0.81217,
+    "mAP50-95": 0.48209,
+    "fitness": 0.48209
   }
 }

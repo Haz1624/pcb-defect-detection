@@ -4,7 +4,7 @@ FROM python:3.12-slim AS base
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    VISION_INSPECT_MODEL_PATH=/app/artifacts/models/best_fp32.onnx \
+    VISION_INSPECT_MODEL_PATH=/app/artifacts/models/best_int8.onnx \
     VISION_INSPECT_DEVICE=cpu
 
 # System libs required by OpenCV headless & ONNX Runtime

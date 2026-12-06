@@ -32,32 +32,37 @@
 
 ## 4. Benchmark & Evaluation Results
 
-### Validation Accuracy (5,209-Image Real PCB Solder & Assembly Dataset — `ParsaVictor/pcb-solder-defect-detection`, RTX 3050 Ti)
-| Metric / Class | Precision | Recall | mAP@50 | mAP@50-95 | Val Instances |
+### Architecture Progression (`v2.0` → `v3.0` → `v4.0 Production`)
+| Release | Model | Dataset | Precision | Recall | **mAP@50** | mAP@50-95 | CUDA FPS |
+|---|---|---|---:|---:|---:|---:|---:|
+| `v2.0` | `YOLO11n` (2.6M) | 189 real PCBs | 79.1% | 48.4% | 50.2% | 38.0% | 92.0 |
+| `v3.0` | `YOLO11n` (2.6M) | 5,209 real PCBs | 68.2% | 71.0% | 71.1% | 43.3% | 80.0 |
+| **`v4.0`** | **`YOLO26s` (9.5M)** | **5,209 real PCBs** | **74.8%** | **78.5%** | **81.2%** | **48.2%** | **79.6** |
+
+### `YOLO26s` Per-Class Validation Accuracy (687 Real Unseen Val Images, 734 Defects)
+| Class | Precision | Recall | mAP@50 | mAP@50-95 | Val Instances |
 |---|---:|---:|---:|---:|---:|
-| **All Classes (687 real val images)** | **68.2%** | **71.0%** | **71.1%** | **43.3%** | 734 |
-| `insufficient_solder` | 86.1% | **98.9%** | **97.4%** | 58.3% | 187 |
-| `missing_component` | 81.3% | 86.5% | **91.5%** | 63.2% | 74 |
-| `solder_bridge` | 85.8% | 84.5% | **87.9%** | 51.6% | 181 |
-| `excess_solder` | 77.6% | 80.2% | **83.7%** | 44.4% | 111 |
-| `shifted_component` | 82.4% | 87.1% | **82.8%** | 57.5% | 31 |
-| `solder_void` | 74.5% | 58.7% | 69.1% | 41.7% | 104 |
-| `physical_damage` | 34.2% | 33.3% | 36.4% | 16.0% | 15 |
-| `burn` | 23.4% | 38.7% | 20.3% | 13.5% | 31 |
+| **All Classes** | **74.8%** | **78.5%** | **81.2%** | **48.2%** | 734 |
+| `insufficient_solder` | 82.8% | **98.4%** | **97.1%** | 60.1% | 187 |
+| `shifted_component` | 74.2% | **93.5%** | **93.0%** | 63.4% | 31 |
+| `missing_component` | **90.2%** | 86.6% | **92.1%** | 61.0% | 74 |
+| `solder_bridge` | **93.3%** | 84.9% | **89.5%** | 51.7% | 181 |
+| `excess_solder` | 82.7% | 82.9% | **87.0%** | 46.2% | 111 |
+| `physical_damage` | 48.5% | 75.3% | **73.8%** | 33.5% | 15 |
+| `solder_void` | 72.3% | 57.7% | 68.6% | 44.2% | 104 |
+| `burn` | 54.1% | 48.4% | 48.6% | 25.7% | 31 |
 
-*Training progression:* Scaling from 128 real images (`v2.0`) to 3,836 real training images (`v3.0`, 30 epochs, 1,528s on RTX 3050 Ti, `1.58 GB` peak VRAM, logged in MLflow SQLite) boosted overall validation **mAP@50 by +20.9% (`50.2% -> 71.1%`)** and **Recall by +22.6% (`48.4% -> 71.0%`)**.
-
-### Hardware Inference Benchmark (Windows 11, 16-Core Intel CPU, RTX 3050 Ti 4 GB, 640x640, 40 Iterations)
+### `YOLO26s` Hardware Inference Benchmark (Windows 11, 16-Core Intel CPU, RTX 3050 Ti 4 GB, 640x640, 40 Iterations)
 | Runtime | Model | Size (MB) | Mean (ms) | p50 (ms) | p95 (ms) | p99 (ms) | Throughput (FPS) |
 |---|---|---:|---:|---:|---:|---:|---:|
-| PyTorch Ultralytics (CUDA) | `best.pt` | 5.25 | 12.50 | 12.49 | 17.31 | 19.69 | **80.03** |
-| ONNX Runtime (CPU, FP32) | `best_fp32.onnx` | 10.18 | 30.78 | 31.04 | 34.08 | 41.51 | **32.49** |
-| PyTorch Ultralytics (CPU) | `best.pt` | 5.25 | 41.40 | 41.48 | 45.64 | 46.61 | **24.16** |
-| ONNX Runtime (CPU, INT8) | `best_int8.onnx` | **2.89** (-71.6%) | 59.04 | 58.18 | 67.68 | 78.36 | **16.94** |
+| PyTorch Ultralytics (CUDA) | `best.pt` | 19.38 | 12.57 | 12.53 | 13.26 | 13.95 | **79.56** |
+| ONNX Runtime (CPU, FP32) | `best_fp32.onnx` | 36.40 | 60.29 | 61.44 | 66.08 | 66.61 | **16.59** |
+| PyTorch Ultralytics (CPU) | `best.pt` | 19.38 | 78.23 | 79.25 | 84.97 | 85.20 | **12.78** |
+| ONNX Runtime (CPU, INT8) | `best_int8.onnx` | **9.51** (-73.9%) | 96.77 | 97.26 | 105.97 | 108.16 | **10.33** |
 
 **Systems Engineering Takeaways:**
-- Exporting to pure **ONNX Runtime FP32 (CPU)** improved CPU throughput by **+34.5%** (`24.16 -> 32.49 FPS`) and reduced p95 latency by **25.3%** (`45.64 ms -> 34.08 ms`) while eliminating PyTorch from the serving container.
-- **Dynamic INT8 quantization** reduced artifact size by **71.6%** (`10.18 MB -> 2.89 MB`) for flash-constrained edge storage, while exposing dynamic dequantization overhead on x86 conv layers — demonstrating why empirical hardware profiling guides runtime selection (`best_fp32.onnx` selected for latency-critical CPU serving).
+- Upgrading from `YOLO11n` (2.6M) to **`YOLO26s` (9.5M)** boosted validation **mAP@50 by +10.1% (`71.1% -> 81.2%`)** while maintaining virtually identical GPU latency on RTX 3050 Ti (**79.6 FPS**, `13.26 ms` p95).
+- **Dynamic INT8 quantization** compressed `YOLO26s` by **73.9%** (`36.40 MB -> 9.51 MB`) with <= 0.02 confidence delta on unseen test boards, enabling free global Edge-AI deployment within Cloudflare Workers' 25 MB static asset budget.
 
 ---
 

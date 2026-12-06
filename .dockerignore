@@ -11,7 +11,7 @@ mlruns
 mlflow.db
 *.pt
 artifacts/models/best.onnx
-artifacts/models/best_int8.onnx
+artifacts/models/best_fp32.onnx
 tests
 docs
 scripts
