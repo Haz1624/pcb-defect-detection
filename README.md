@@ -107,8 +107,9 @@ pip install -e ".[train,gpu,dev]"
 ```
 *(For CPU-only serving/testing, run `pip install -e ".[dev]"`.)*
 
-### 2. Train `v5.0` on Google Colab (Free T4 GPU — One Click)
-Open **[`notebooks/train_yolo26s_colab.ipynb`](https://colab.research.google.com/github/Haz1624/pcb-defect-detection/blob/main/notebooks/train_yolo26s_colab.ipynb)** in Google Colab (`Runtime -> Change runtime type -> T4 GPU`) and click **Run all**:
+### 2. Train `v5.0` on Google Colab or Kaggle (Free GPU — One Click)
+- **Google Colab (T4 GPU):** Open **[`notebooks/train_yolo26s_colab.ipynb`](https://colab.research.google.com/github/Haz1624/pcb-defect-detection/blob/main/notebooks/train_yolo26s_colab.ipynb)** (`Runtime -> Change runtime type -> T4 GPU`) and click **Run all**.
+- **Kaggle Notebooks (Free 30 hrs/wk GPU T4 ×2):** Import **[`notebooks/train_yolo26s_kaggle.ipynb`](notebooks/train_yolo26s_kaggle.ipynb)**, enable **Accelerator: GPU T4 x2** and **Internet: On**, and click **Run All** (or **Save & Run All**).
 - Automatically mounts **Google Drive** for disconnect-safe checkpoint auto-resume.
 - Downloads, cleans (strips ~1,197 dark fixture frames), and merges **3 verified public PCB datasets** (`ParsaVictor` 5,209 + `keremberke` 189 + `KeenForgeAI/PCB_AoI_KubeEdge-corrected` 1,115 + optional custom Drive photos) via `vision_inspect.data.prepare_v5_colab_dataset`.
 - Trains **`YOLO26s`** for 80 epochs with camera-ready augmentations and exports verified **`yolo26s_int8.onnx` (< 25 MB)** directly to Google Drive.
