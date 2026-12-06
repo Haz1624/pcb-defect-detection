@@ -1,24 +1,31 @@
-# Inference Serving Configuration (Real SMT/PCB Defect Model — keremberke/pcb-defect-segmentation)
+# Inference Serving Configuration (Real 5,209-Image PCB Solder & Assembly Model)
 model:
   path: "artifacts/models/best_fp32.onnx"
-  version: "2.0.0-real-pcb"
+  version: "3.0.0-real-solder-5k"
   input_size: 640
-  conf_threshold: 0.25
+  conf_threshold: 0.30
   iou_threshold: 0.45
   device: "auto" # "auto" (prefers CUDAExecutionProvider, falls back to CPU), "cuda", or "cpu"
   classes:
-    - dry_joint
-    - incorrect_installation
-    - pcb_damage
-    - short_circuit
+    - insufficient_solder
+    - excess_solder
+    - solder_bridge
+    - solder_void
+    - missing_component
+    - shifted_component
+    - burn
+    - physical_damage
+    - oxidation
 
 qa_policy:
-  # Any detected defect triggers FAIL; critical defects are flagged separately
+  # Any detected defect triggers FAIL; critical classes are highlighted separately
   max_allowed_defects: 0
   critical_classes:
-    - short_circuit
-    - pcb_damage
-    - incorrect_installation
+    - solder_bridge
+    - missing_component
+    - insufficient_solder
+    - burn
+    - physical_damage
 
 server:
   host: "0.0.0.0"

@@ -32,28 +32,32 @@
 
 ## 4. Benchmark & Evaluation Results
 
-### Validation Accuracy (Real SMT/PCB Dataset — `keremberke/pcb-defect-segmentation`, RTX 3050 Ti)
-| Metric | Measured Value | Notes |
-|---|---:|---|
-| **Dataset** | 189 real PCB photos (128 train / 25 val / 36 test) | 459 labeled real SMT defects (CC BY 4.0) |
-| **Training Time** | `133.8 s` (Early-stopped @ epoch 57, best @ 47) | `yolo11n`, `batch=8`, AMP FP16, `1.55 GB` peak VRAM |
-| **Overall Precision** | **79.1%** (`0.791`) | Real unseen validation split |
-| **Overall mAP@50 / mAP@50-95** | **50.2% / 38.0%** | Across imbalanced real classes |
-| **`incorrect_installation` mAP@50** | **79.1%** (**85.2% Recall**, 30 instances) | Strongest real-world defect class |
-| **`dry_joint` Precision** | **88.9%** (9 instances) | High precision on cold/dry solder joints |
-| **`short_circuit` Precision** | **78.5%** (15 instances) | Detects real solder bridges across pins |
+### Validation Accuracy (5,209-Image Real PCB Solder & Assembly Dataset — `ParsaVictor/pcb-solder-defect-detection`, RTX 3050 Ti)
+| Metric / Class | Precision | Recall | mAP@50 | mAP@50-95 | Val Instances |
+|---|---:|---:|---:|---:|---:|
+| **All Classes (687 real val images)** | **68.2%** | **71.0%** | **71.1%** | **43.3%** | 734 |
+| `insufficient_solder` | 86.1% | **98.9%** | **97.4%** | 58.3% | 187 |
+| `missing_component` | 81.3% | 86.5% | **91.5%** | 63.2% | 74 |
+| `solder_bridge` | 85.8% | 84.5% | **87.9%** | 51.6% | 181 |
+| `excess_solder` | 77.6% | 80.2% | **83.7%** | 44.4% | 111 |
+| `shifted_component` | 82.4% | 87.1% | **82.8%** | 57.5% | 31 |
+| `solder_void` | 74.5% | 58.7% | 69.1% | 41.7% | 104 |
+| `physical_damage` | 34.2% | 33.3% | 36.4% | 16.0% | 15 |
+| `burn` | 23.4% | 38.7% | 20.3% | 13.5% | 31 |
+
+*Training progression:* Scaling from 128 real images (`v2.0`) to 3,836 real training images (`v3.0`, 30 epochs, 1,528s on RTX 3050 Ti, `1.58 GB` peak VRAM, logged in MLflow SQLite) boosted overall validation **mAP@50 by +20.9% (`50.2% -> 71.1%`)** and **Recall by +22.6% (`48.4% -> 71.0%`)**.
 
 ### Hardware Inference Benchmark (Windows 11, 16-Core Intel CPU, RTX 3050 Ti 4 GB, 640x640, 40 Iterations)
 | Runtime | Model | Size (MB) | Mean (ms) | p50 (ms) | p95 (ms) | p99 (ms) | Throughput (FPS) |
 |---|---|---:|---:|---:|---:|---:|---:|
-| PyTorch Ultralytics (CUDA) | `best.pt` | 5.24 | 10.87 | 10.80 | 11.89 | 12.46 | **91.96** |
-| ONNX Runtime (CPU, FP32) | `best_fp32.onnx` | 10.17 | 28.14 | 28.86 | 31.27 | 32.13 | **35.54** |
-| PyTorch Ultralytics (CPU) | `best.pt` | 5.24 | 40.09 | 40.06 | 43.17 | 45.81 | **24.94** |
-| ONNX Runtime (CPU, INT8) | `best_int8.onnx` | **2.89** (-71.6%) | 53.11 | 53.10 | 58.23 | 60.39 | **18.83** |
+| PyTorch Ultralytics (CUDA) | `best.pt` | 5.25 | 12.50 | 12.49 | 17.31 | 19.69 | **80.03** |
+| ONNX Runtime (CPU, FP32) | `best_fp32.onnx` | 10.18 | 30.78 | 31.04 | 34.08 | 41.51 | **32.49** |
+| PyTorch Ultralytics (CPU) | `best.pt` | 5.25 | 41.40 | 41.48 | 45.64 | 46.61 | **24.16** |
+| ONNX Runtime (CPU, INT8) | `best_int8.onnx` | **2.89** (-71.6%) | 59.04 | 58.18 | 67.68 | 78.36 | **16.94** |
 
 **Systems Engineering Takeaways:**
-- Exporting to pure **ONNX Runtime FP32 (CPU)** improved CPU throughput by **+42.5%** (`24.94 -> 35.54 FPS`) and reduced p95 latency by **27.6%** (`43.17 ms -> 31.27 ms`) while eliminating PyTorch from the serving container.
-- **Dynamic INT8 quantization** reduced artifact size by **71.6%** (`10.17 MB -> 2.89 MB`) for flash-constrained edge storage, while exposing dynamic dequantization overhead on x86 conv layers — demonstrating why empirical hardware profiling guides runtime selection (`best_fp32.onnx` selected for latency-critical CPU serving).
+- Exporting to pure **ONNX Runtime FP32 (CPU)** improved CPU throughput by **+34.5%** (`24.16 -> 32.49 FPS`) and reduced p95 latency by **25.3%** (`45.64 ms -> 34.08 ms`) while eliminating PyTorch from the serving container.
+- **Dynamic INT8 quantization** reduced artifact size by **71.6%** (`10.18 MB -> 2.89 MB`) for flash-constrained edge storage, while exposing dynamic dequantization overhead on x86 conv layers — demonstrating why empirical hardware profiling guides runtime selection (`best_fp32.onnx` selected for latency-critical CPU serving).
 
 ---
 

@@ -7,17 +7,25 @@ import numpy as np
 
 from vision_inspect.inference.engine import InferenceResult
 
-# Distinct high-contrast BGR colors per defect class (Real SMT + Synthetic PCB)
+# Distinct high-contrast BGR colors per defect class (Real 9-class Solder + Legacy)
 CLASS_COLORS: dict[str, tuple[int, int, int]] = {
-    "dry_joint": (0, 215, 255),              # Amber
-    "incorrect_installation": (0, 140, 255), # Orange (Critical)
-    "pcb_damage": (45, 45, 245),             # Red (Critical)
-    "short_circuit": (0, 0, 255),            # Crimson (Critical)
+    "insufficient_solder": (0, 215, 255),    # Amber
+    "excess_solder": (255, 180, 0),          # Sky Blue
+    "solder_bridge": (0, 0, 255),            # Crimson (Critical)
+    "solder_void": (255, 110, 210),          # Magenta
+    "missing_component": (0, 120, 255),      # Orange (Critical)
+    "shifted_component": (0, 230, 140),      # Mint Green
+    "burn": (35, 35, 220),                   # Deep Red (Critical)
+    "physical_damage": (60, 80, 255),        # Coral Red (Critical)
+    "oxidation": (180, 220, 60),             # Teal
+    "dry_joint": (0, 215, 255),
+    "incorrect_installation": (0, 140, 255),
+    "pcb_damage": (45, 45, 245),
+    "short_circuit": (0, 0, 255),
     "missing_hole": (0, 215, 255),
     "mouse_bite": (255, 165, 0),
     "open_circuit": (45, 45, 245),
     "spurious_copper": (255, 100, 200),
-    "missing_component": (0, 120, 255),
 }
 
 

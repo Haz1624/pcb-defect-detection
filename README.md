@@ -42,18 +42,23 @@ Dataset Generator (YOLO) ─▶ PyTorch/YOLO11n Trainer (CUDA + MLflow)
 
 ---
 
-## Verified Benchmark Results (Real SMT PCB Dataset · RTX 3050 Ti 4 GB / 16-Core Intel CPU)
+## Verified Benchmark Results (5,209-Image Real PCB Solder Dataset · RTX 3050 Ti / 16-Core Intel CPU)
 
-Trained `yolo11n` on the real-world **Hugging Face SMT/PCB Defect Dataset** (`keremberke/pcb-defect-segmentation`, CC BY 4.0 — **189 real PCB photos, 459 labeled defects** across `dry_joint`, `incorrect_installation`, `pcb_damage`, and `short_circuit`) in **133.8 s** (`batch=8`, AMP FP16, `1.55 GB` peak VRAM), achieving **79.1% Precision**, **50.2% overall mAP@50**, and **79.1% mAP@50 / 85.2% Recall on `incorrect_installation`**:
+Trained `yolo11n` on the real-world **Hugging Face PCB Solder & Assembly Defect Dataset** (`ParsaVictor/pcb-solder-defect-detection` — **5,209 real PCB photos, 14,101 labeled defects** across 9 industrial classes) for 30 epochs (`batch=8`, AMP FP16, `1.58 GB` peak VRAM, logged in MLflow SQLite), achieving **71.1% overall mAP@50** and **71.0% Recall** across **687 unseen validation boards**:
+- **`insufficient_solder`:** **97.4% mAP@50** (98.9% Recall, 86.1% Precision)
+- **`missing_component`:** **91.5% mAP@50** (86.5% Recall, 81.3% Precision)
+- **`solder_bridge`:** **87.9% mAP@50** (84.5% Recall, 85.8% Precision)
+- **`excess_solder`:** **83.7% mAP@50** (80.2% Recall, 77.6% Precision)
+- **`shifted_component`:** **82.8% mAP@50** (87.1% Recall, 82.4% Precision)
 
 | Runtime | Model | Size (MB) | Mean (ms) | p95 (ms) | Throughput (FPS) |
 |---|---|---:|---:|---:|---:|
-| PyTorch Ultralytics (CUDA) | `best.pt` | 5.24 | 10.87 | 11.89 | **91.96** |
-| ONNX Runtime (CPU, FP32) | `best_fp32.onnx` | 10.17 | 28.14 | 31.27 | **35.54** (+42.5% vs PyTorch CPU) |
-| PyTorch Ultralytics (CPU) | `best.pt` | 5.24 | 40.09 | 43.17 | **24.94** |
-| ONNX Runtime (CPU, INT8) | `best_int8.onnx` | **2.89** (-71.6%) | 53.11 | 58.23 | **18.83** |
+| PyTorch Ultralytics (CUDA) | `best.pt` | 5.25 | 12.50 | 17.31 | **80.03** |
+| ONNX Runtime (CPU, FP32) | `best_fp32.onnx` | 10.18 | 30.78 | 34.08 | **32.49** (+34.5% vs PyTorch CPU) |
+| PyTorch Ultralytics (CPU) | `best.pt` | 5.25 | 41.40 | 45.64 | **24.16** |
+| ONNX Runtime (CPU, INT8) | `best_int8.onnx` | **2.89** (-71.6%) | 59.04 | 67.68 | **16.94** |
 
-*(Also includes a synthetic 6-class PCB dataset generator in `src/vision_inspect/data/generate_pcb_dataset.py` for offline pipeline testing.)*
+*(Also includes `prepare_large_solder_dataset.py`, `prepare_real_pcb_dataset.py`, and `generate_pcb_dataset.py` for reproducible dataset preparation.)*
 
 ---
 

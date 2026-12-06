@@ -17,6 +17,7 @@ build/
 # Generated datasets, trained weights, and experiment logs
 data/pcb_synthetic/
 data/pcb_real/
+data/pcb_solder_large/
 runs/
 mlruns/
 mlflow.db
