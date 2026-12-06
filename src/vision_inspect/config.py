@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -9,7 +10,22 @@ import yaml
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+def _resolve_project_root() -> Path:
+    """Resolve repository/app root reliably for both editable installs and Docker wheels."""
+    env_root = os.getenv("VISION_INSPECT_ROOT")
+    if env_root:
+        return Path(env_root).resolve()
+    source_root = Path(__file__).resolve().parents[2]
+    if (source_root / "configs").exists():
+        return source_root
+    cwd = Path.cwd()
+    if (cwd / "configs").exists() or (cwd / "artifacts").exists():
+        return cwd
+    return source_root
+
+
+PROJECT_ROOT = _resolve_project_root()
 
 DEFAULT_CLASSES: list[str] = [
     "missing_hole",
