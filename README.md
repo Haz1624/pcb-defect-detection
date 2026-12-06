@@ -1,13 +1,13 @@
 # VisionInspect AI — End-to-End Industrial PCB Defect Detection & MLOps Platform
 
 [![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=github-actions&logoColor=white)](.github/workflows/ci.yml)
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-Railway-0B0D0E?logo=railway&logoColor=white)](https://vision-inspect-ai-production.up.railway.app/)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Cloudflare%20Edge-F38020?logo=cloudflare&logoColor=white)](https://vision-inspect-ai.haz1624.workers.dev/)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![FastAPI](https://img.shields.io/badge/FastAPI-Serving-009688?logo=fastapi&logoColor=white)](src/vision_inspect/api/main.py)
-[![ONNX Runtime](https://img.shields.io/badge/ONNX%20Runtime-CUDA%20%7C%20CPU-005CED)](src/vision_inspect/inference/engine.py)
+[![ONNX Runtime](https://img.shields.io/badge/ONNX%20Runtime-CUDA%20%7C%20CPU%20%7C%20WASM-005CED)](src/vision_inspect/inference/engine.py)
 [![Docker](https://img.shields.io/badge/Docker-Production%20Ready-2496ED?logo=docker&logoColor=white)](Dockerfile)
 
-**Live Production Deployment:** https://vision-inspect-ai-production.up.railway.app/ (Swagger Docs: `/docs` · Prometheus Metrics: `/metrics`)
+**Live Production Edge-AI App (Cloudflare Workers + ONNX Runtime Web):** https://vision-inspect-ai.haz1624.workers.dev/ (`$0/mo` serverless edge inference — runs real `best_fp32.onnx` in-browser via WebAssembly SIMD)
 
 **VisionInspect AI** is a production-grade computer vision and MLOps platform built for **automated industrial PCB quality inspection**. It covers the complete AI engineering lifecycle—from dataset generation and GPU-accelerated model training with MLflow, to ONNX/INT8 systems optimization, hardware benchmarking, containerized FastAPI deployment, Prometheus observability, and formal project management documentation.
 

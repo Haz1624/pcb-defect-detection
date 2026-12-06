@@ -6,29 +6,30 @@
   <title>VisionInspect AI — Industrial QA Console</title>
   <style>
     :root {
-      --bg: #0b1017;
-      --panel: #131b26;
-      --panel-alt: #1a2433;
-      --border: #263448;
+      --bg: #090e15;
+      --panel: #111924;
+      --panel-alt: #182231;
+      --border: #253449;
       --text: #e6edf7;
       --muted: #8ea0b8;
       --accent: #38bdf8;
       --pass: #22c55e;
       --fail: #ef4444;
       --warn: #f59e0b;
+      --purple: #a78bfa;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.5;
+      line-height: 1.45;
       min-height: 100vh;
     }
     header {
       border-bottom: 1px solid var(--border);
-      background: rgba(19, 27, 38, 0.92);
-      padding: 16px 28px;
+      background: rgba(17, 25, 36, 0.94);
+      padding: 14px 26px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -37,74 +38,119 @@
     }
     .brand { display: flex; align-items: center; gap: 12px; }
     .brand-dot {
-      width: 12px; height: 12px; border-radius: 50%;
+      width: 11px; height: 11px; border-radius: 50%;
       background: var(--accent); box-shadow: 0 0 12px var(--accent);
     }
-    .brand h1 { font-size: 1.15rem; font-weight: 700; letter-spacing: 0.3px; }
-    .brand span { font-size: 0.8rem; color: var(--muted); display: block; }
-    .status-pills { display: flex; gap: 10px; flex-wrap: wrap; }
+    .brand h1 { font-size: 1.12rem; font-weight: 700; letter-spacing: 0.3px; }
+    .brand span { font-size: 0.78rem; color: var(--muted); display: block; }
+    .status-pills { display: flex; gap: 8px; flex-wrap: wrap; }
     .pill {
       background: var(--panel-alt);
       border: 1px solid var(--border);
       border-radius: 999px;
-      padding: 5px 12px;
-      font-size: 0.78rem;
+      padding: 4px 11px;
+      font-size: 0.75rem;
       color: var(--muted);
     }
     .pill strong { color: var(--text); }
-    main {
-      max-width: 1240px;
-      margin: 24px auto;
-      padding: 0 20px 40px;
+    .container { max-width: 1320px; margin: 18px auto 40px; padding: 0 20px; }
+
+    /* Top KPI Strip */
+    .kpi-strip {
       display: grid;
-      grid-template-columns: 1.35fr 1fr;
-      gap: 20px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
     }
-    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+    @media (max-width: 820px) { .kpi-strip { grid-template-columns: repeat(2, 1fr); } }
+    .kpi-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 16px;
+    }
+    .kpi-card .label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
+    .kpi-card .val { font-size: 1.45rem; font-weight: 700; margin-top: 3px; }
+    .kpi-card .sub { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+
+    /* Model Card Strip */
+    .model-strip {
+      background: linear-gradient(90deg, rgba(56,189,248,0.08), rgba(167,139,250,0.06));
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 16px;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .model-strip strong { color: var(--text); }
+
+    .grid-main {
+      display: grid;
+      grid-template-columns: 1.32fr 1fr;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 960px) { .grid-main { grid-template-columns: 1fr; } }
+
+    .grid-bottom {
+      display: grid;
+      grid-template-columns: 1fr 1.35fr;
+      gap: 18px;
+    }
+    @media (max-width: 960px) { .grid-bottom { grid-template-columns: 1fr; } }
+
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 20px;
+      padding: 18px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 8px;
     }
     .card h2 {
-      font-size: 0.95rem;
+      font-size: 0.88rem;
       text-transform: uppercase;
       letter-spacing: 0.8px;
       color: var(--muted);
-      margin-bottom: 14px;
     }
-    .controls {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-bottom: 14px;
-    }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
     button, .file-btn {
       background: var(--panel-alt);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 9px 14px;
-      font-size: 0.85rem;
+      padding: 8px 13px;
+      font-size: 0.82rem;
       font-weight: 600;
       cursor: pointer;
       transition: all 0.15s ease;
     }
     button:hover, .file-btn:hover { border-color: var(--accent); color: var(--accent); }
-    button.primary {
-      background: #0284c7;
-      border-color: #0284c7;
-      color: #fff;
-    }
+    button.primary { background: #0284c7; border-color: #0284c7; color: #fff; }
     button.primary:hover { background: #0369a1; color: #fff; }
+    button.batch { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+    button.batch:hover { background: #4338ca; color: #fff; }
+    button.small { padding: 5px 10px; font-size: 0.75rem; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
     input[type="file"] { display: none; }
+
     .sliders {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 14px;
-      margin-bottom: 16px;
-      padding: 12px;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding: 11px 12px;
       background: var(--panel-alt);
       border-radius: 8px;
       border: 1px solid var(--border);
@@ -112,16 +158,17 @@
     .slider-group label {
       display: flex;
       justify-content: space-between;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       color: var(--muted);
-      margin-bottom: 6px;
+      margin-bottom: 5px;
     }
     .slider-group input[type="range"] { width: 100%; accent-color: var(--accent); }
+
     .viewport {
       width: 100%;
-      aspect-ratio: 1 / 1;
-      max-height: 540px;
-      background: #070b10;
+      aspect-ratio: 4 / 3;
+      max-height: 490px;
+      background: #060a0f;
       border: 1px dashed var(--border);
       border-radius: 10px;
       display: flex;
@@ -130,54 +177,87 @@
       overflow: hidden;
       position: relative;
     }
-    .viewport img {
-      max-width: 100%;
-      max-height: 100%;
-      object-fit: contain;
-    }
-    .placeholder { text-align: center; color: var(--muted); font-size: 0.9rem; padding: 20px; }
+    .viewport img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .placeholder { text-align: center; color: var(--muted); font-size: 0.88rem; padding: 20px; }
+
     .verdict {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 14px 16px;
+      padding: 12px 15px;
       border-radius: 10px;
       background: var(--panel-alt);
       border: 1px solid var(--border);
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
     .badge {
-      padding: 5px 14px;
+      padding: 4px 13px;
       border-radius: 6px;
       font-weight: 700;
-      font-size: 0.95rem;
+      font-size: 0.9rem;
       letter-spacing: 0.6px;
     }
     .badge.PASS { background: rgba(34, 197, 94, 0.16); color: var(--pass); border: 1px solid var(--pass); }
     .badge.FAIL { background: rgba(239, 68, 68, 0.16); color: var(--fail); border: 1px solid var(--fail); }
     .badge.IDLE { background: rgba(142, 160, 184, 0.15); color: var(--muted); border: 1px solid var(--border); }
-    .metrics-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      margin-bottom: 18px;
-    }
-    .metric-box {
+
+    /* Latency stacked bar */
+    .latency-box {
       background: var(--panel-alt);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 10px 12px;
+      padding: 11px 12px;
+      margin-bottom: 14px;
     }
-    .metric-box .label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
-    .metric-box .value { font-size: 1.15rem; font-weight: 700; margin-top: 2px; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
-    th, td {
-      text-align: left;
-      padding: 8px 10px;
-      border-bottom: 1px solid var(--border);
+    .latency-bar {
+      display: flex;
+      height: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #0b1017;
+      margin: 7px 0;
     }
-    th { color: var(--muted); font-weight: 600; font-size: 0.76rem; text-transform: uppercase; }
-    .links { margin-top: 16px; display: flex; gap: 14px; font-size: 0.8rem; }
+    .seg-pre { background: var(--accent); }
+    .seg-inf { background: var(--purple); }
+    .seg-post { background: var(--warn); }
+    .latency-legend {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.74rem;
+      color: var(--muted);
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+
+    /* Defect Pareto Chart */
+    .pareto-row {
+      display: grid;
+      grid-template-columns: 140px 1fr 34px;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 0.78rem;
+    }
+    .pareto-track {
+      height: 10px;
+      background: var(--panel-alt);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .pareto-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #38bdf8, #ef4444);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.72rem; text-transform: uppercase; }
+    .scroll-table { max-height: 220px; overflow-y: auto; }
+    .links { margin-top: 12px; display: flex; gap: 14px; font-size: 0.78rem; flex-wrap: wrap; }
     .links a { color: var(--accent); text-decoration: none; }
     .links a:hover { text-decoration: underline; }
   </style>
@@ -193,104 +273,207 @@
     </div>
     <div class="status-pills">
       <div class="pill">Engine: <strong id="engineMode">loading...</strong></div>
-      <div class="pill">Runtime: <strong id="providerInfo">loading...</strong></div>
+      <div class="pill">Model: <strong id="modelVer">v3.0.0</strong></div>
       <div class="pill">Memory: <strong id="memInfo">-- MB</strong></div>
     </div>
   </header>
 
-  <main>
-    <section class="card">
-      <h2>Inspection Camera Feed</h2>
-      <div class="controls">
-        <label class="file-btn">
-          Upload PCB Image
-          <input type="file" id="fileInput" accept="image/*" />
-        </label>
-        <button class="primary" id="realSampleBtn">Test Real PCB Photo (1/8)</button>
-        <button id="sampleCleanBtn">Test Clean Board</button>
+  <div class="container">
+    <!-- Top Production Line KPIs -->
+    <div class="kpi-strip">
+      <div class="kpi-card">
+        <div class="label">Boards Inspected</div>
+        <div class="val" id="kpiTotal">0</div>
+        <div class="sub" id="kpiPassFail">0 PASS · 0 FAIL</div>
       </div>
-
-      <div class="sliders">
-        <div class="slider-group">
-          <label>Confidence Threshold <strong id="confVal">0.30</strong></label>
-          <input type="range" id="confSlider" min="0.10" max="0.90" step="0.05" value="0.30" />
-        </div>
-        <div class="slider-group">
-          <label>NMS IoU Threshold <strong id="iouVal">0.45</strong></label>
-          <input type="range" id="iouSlider" min="0.10" max="0.90" step="0.05" value="0.45" />
-        </div>
+      <div class="kpi-card">
+        <div class="label">First-Pass Yield</div>
+        <div class="val" id="kpiYield">--%</div>
+        <div class="sub">QA Gate Pass Ratio</div>
       </div>
-
-      <div class="viewport" id="viewport">
-        <div class="placeholder">
-          Upload a real SMT/PCB photo or click <strong>Test Real PCB Photo</strong> to run live ONNX defect detection on unseen test boards.
-        </div>
+      <div class="kpi-card">
+        <div class="label">Avg Inference</div>
+        <div class="val" id="kpiLatency">-- ms</div>
+        <div class="sub" id="kpiFps">Throughput: -- FPS</div>
       </div>
-    </section>
-
-    <section class="card">
-      <h2>Quality Assurance Report</h2>
-      <div class="verdict">
-        <div>
-          <div style="font-size:0.78rem; color:var(--muted);">QA GATE DECISION</div>
-          <div id="verdictSub" style="font-size:0.86rem; color:var(--text);">Waiting for inspection...</div>
-        </div>
-        <div id="qaBadge" class="badge IDLE">IDLE</div>
+      <div class="kpi-card">
+        <div class="label">Total Defects Caught</div>
+        <div class="val" id="kpiDefects">0</div>
+        <div class="sub" id="kpiTopDefect">Top class: none</div>
       </div>
+    </div>
 
-      <div class="metrics-grid">
-        <div class="metric-box">
-          <div class="label">Inference</div>
-          <div class="value" id="inferMs">-- ms</div>
-        </div>
-        <div class="metric-box">
-          <div class="label">End-to-End</div>
-          <div class="value" id="e2eMs">-- ms</div>
-        </div>
-        <div class="metric-box">
-          <div class="label">Defects Found</div>
-          <div class="value" id="defectCount">0</div>
-        </div>
-      </div>
+    <!-- Model Card & Hardware Benchmark Strip -->
+    <div class="model-strip">
+      <div><strong>Model:</strong> YOLO11n ONNX FP32 (10.18 MB) · <strong>Dataset:</strong> 5,209 Real PCBs (14,101 defects, 9 classes)</div>
+      <div><strong>Accuracy:</strong> 71.1% mAP@50 · 97.4% <code>insufficient_solder</code> · 91.5% <code>missing_component</code> · 87.9% <code>solder_bridge</code></div>
+      <div><strong>Benchmarks:</strong> 80.0 FPS (RTX 3050 Ti CUDA) · 32.5 FPS (ONNX CPU)</div>
+    </div>
 
-      <h2>Detected Anomalies</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Defect Class</th>
-            <th>Confidence</th>
-            <th>Bounding Box (px)</th>
-          </tr>
-        </thead>
-        <tbody id="detTable">
-          <tr><td colspan="3" style="color:var(--muted);">No detections yet.</td></tr>
-        </tbody>
-      </table>
+    <div class="grid-main">
+      <!-- Left: Camera Feed & Controls -->
+      <section class="card">
+        <div class="card-head">
+          <h2>Inspection Camera Feed</h2>
+          <button class="small" id="toggleViewBtn" disabled>View Raw Image</button>
+        </div>
+        <div class="controls">
+          <label class="file-btn">
+            Upload PCB Image
+            <input type="file" id="fileInput" accept="image/*" />
+          </label>
+          <button class="primary" id="realSampleBtn">Test Real PCB Photo (1/6)</button>
+          <button class="batch" id="batchSimBtn">Run 6-Board Batch Sim</button>
+          <button id="sampleCleanBtn">Test Clean Board</button>
+        </div>
 
-      <div class="links">
-        <a href="/docs" target="_blank">OpenAPI Swagger Docs</a>
-        <a href="/health" target="_blank">Health JSON</a>
-        <a href="/model/info" target="_blank">Model Metadata</a>
-        <a href="/metrics" target="_blank">Prometheus Metrics</a>
-      </div>
-    </section>
-  </main>
+        <div class="sliders">
+          <div class="slider-group">
+            <label>Confidence Threshold <strong id="confVal">0.30</strong></label>
+            <input type="range" id="confSlider" min="0.10" max="0.90" step="0.05" value="0.30" />
+          </div>
+          <div class="slider-group">
+            <label>NMS IoU Threshold <strong id="iouVal">0.45</strong></label>
+            <input type="range" id="iouSlider" min="0.10" max="0.90" step="0.05" value="0.45" />
+          </div>
+        </div>
+
+        <div class="viewport" id="viewport">
+          <div class="placeholder">
+            Upload a real PCB photo, click <strong>Test Real PCB Photo</strong>, or click <strong>Run 6-Board Batch Sim</strong> to run live ONNX defect inspection.
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: QA Verdict, Latency Breakdown & Anomalies -->
+      <section class="card">
+        <div class="card-head">
+          <h2>Quality Assurance Report</h2>
+          <span style="font-size:0.75rem; color:var(--muted);" id="currentBoardName">No board loaded</span>
+        </div>
+
+        <div class="verdict">
+          <div>
+            <div style="font-size:0.74rem; color:var(--muted);">QA GATE DECISION</div>
+            <div id="verdictSub" style="font-size:0.84rem; color:var(--text);">Waiting for inspection...</div>
+          </div>
+          <div id="qaBadge" class="badge IDLE">IDLE</div>
+        </div>
+
+        <div class="latency-box">
+          <div style="display:flex; justify-content:space-between; font-size:0.74rem; color:var(--muted);">
+            <span>PIPELINE LATENCY BREAKDOWN</span>
+            <strong id="e2eMs" style="color:var(--text);">-- ms total</strong>
+          </div>
+          <div class="latency-bar">
+            <div class="seg-pre" id="barPre" style="width:15%"></div>
+            <div class="seg-inf" id="barInf" style="width:75%"></div>
+            <div class="seg-post" id="barPost" style="width:10%"></div>
+          </div>
+          <div class="latency-legend">
+            <span><span class="dot" style="background:var(--accent)"></span>Preprocess: <strong id="preMs">-- ms</strong></span>
+            <span><span class="dot" style="background:var(--purple)"></span>ONNX Inference: <strong id="inferMs">-- ms</strong></span>
+            <span><span class="dot" style="background:var(--warn)"></span>NMS Postprocess: <strong id="postMs">-- ms</strong></span>
+          </div>
+        </div>
+
+        <h2 style="margin-bottom:8px;">Detected Anomalies (<span id="defectCount">0</span>)</h2>
+        <div class="scroll-table">
+          <table>
+            <thead>
+              <tr>
+                <th>Defect Class</th>
+                <th>Confidence</th>
+                <th>Bounding Box (px)</th>
+              </tr>
+            </thead>
+            <tbody id="detTable">
+              <tr><td colspan="3" style="color:var(--muted);">No detections yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="links">
+          <a href="/docs" target="_blank">OpenAPI Swagger Docs</a>
+          <a href="/health" target="_blank">Health JSON</a>
+          <a href="/model/info" target="_blank">Model Metadata</a>
+          <a href="/metrics" target="_blank">Prometheus Metrics</a>
+        </div>
+      </section>
+    </div>
+
+    <!-- Bottom Analytics Row: Defect Pareto Chart + Audit History Log -->
+    <div class="grid-bottom">
+      <section class="card">
+        <div class="card-head">
+          <h2>Defect Breakdown (Pareto)</h2>
+          <button class="small" id="resetStatsBtn">Reset Session</button>
+        </div>
+        <div id="paretoChart" style="color:var(--muted); font-size:0.82rem;">
+          Run an inspection or click <strong>Run 6-Board Batch Sim</strong> to populate defect analytics.
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Inspection Audit History</h2>
+          <button class="small" id="exportCsvBtn" disabled>Export QA Report (CSV)</button>
+        </div>
+        <div class="scroll-table">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Board</th>
+                <th>QA Gate</th>
+                <th>Defects</th>
+                <th>Latency</th>
+              </tr>
+            </thead>
+            <tbody id="historyTable">
+              <tr><td colspan="5" style="color:var(--muted);">No boards inspected in this session yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
 
   <script>
     const confSlider = document.getElementById("confSlider");
     const iouSlider = document.getElementById("iouSlider");
     const confVal = document.getElementById("confVal");
     const iouVal = document.getElementById("iouVal");
+    const toggleViewBtn = document.getElementById("toggleViewBtn");
+    const exportCsvBtn = document.getElementById("exportCsvBtn");
+    const realSampleBtn = document.getElementById("realSampleBtn");
+    const batchSimBtn = document.getElementById("batchSimBtn");
 
     let lastBlob = null;
     let lastFilename = "pcb.jpg";
+    let lastRawUrl = null;
+    let lastAnnotatedSrc = null;
+    let showingRaw = false;
     let sliderTimer = null;
+    let realSamples = [];
+    let realIdx = 0;
+
+    // Session telemetry state
+    const session = {
+      inspected: 0,
+      passed: 0,
+      failed: 0,
+      totalInferMs: 0,
+      totalDefects: 0,
+      defectCounts: {},
+      history: []
+    };
 
     function scheduleReinspect() {
       if (!lastBlob) return;
       clearTimeout(sliderTimer);
       sliderTimer = setTimeout(() => {
-        inspectBlob(lastBlob, lastFilename);
+        inspectBlob(lastBlob, lastFilename, { recordHistory: false });
       }, 180);
     }
 
@@ -303,21 +486,112 @@
       scheduleReinspect();
     });
 
+    toggleViewBtn.addEventListener("click", () => {
+      if (!lastRawUrl || !lastAnnotatedSrc) return;
+      showingRaw = !showingRaw;
+      const viewport = document.getElementById("viewport");
+      viewport.innerHTML = `<img src="${showingRaw ? lastRawUrl : lastAnnotatedSrc}" alt="PCB Feed" />`;
+      toggleViewBtn.textContent = showingRaw ? "View Annotated" : "View Raw Image";
+    });
+
+    document.getElementById("resetStatsBtn").addEventListener("click", () => {
+      session.inspected = 0;
+      session.passed = 0;
+      session.failed = 0;
+      session.totalInferMs = 0;
+      session.totalDefects = 0;
+      session.defectCounts = {};
+      session.history = [];
+      renderSessionAnalytics();
+    });
+
+    exportCsvBtn.addEventListener("click", () => {
+      if (!session.history.length) return;
+      const header = ["timestamp", "board", "qa_status", "defect_count", "classes", "inference_ms", "total_ms"];
+      const rows = session.history.map(h => [
+        h.time, h.board, h.qa, h.defects, `"${h.classes}"`, h.inferMs, h.totalMs
+      ].join(","));
+      const csv = [header.join(","), ...rows].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `vision_inspect_qa_report_${Date.now()}.csv`;
+      a.click();
+    });
+
+    function renderSessionAnalytics() {
+      document.getElementById("kpiTotal").textContent = session.inspected;
+      document.getElementById("kpiPassFail").textContent = `${session.passed} PASS · ${session.failed} FAIL`;
+      document.getElementById("kpiYield").textContent = session.inspected
+        ? `${((session.passed / session.inspected) * 100).toFixed(1)}%`
+        : "--%";
+
+      if (session.inspected) {
+        const avg = session.totalInferMs / session.inspected;
+        document.getElementById("kpiLatency").textContent = `${avg.toFixed(1)} ms`;
+        document.getElementById("kpiFps").textContent = `Throughput: ${(1000 / Math.max(avg, 0.1)).toFixed(1)} FPS`;
+      } else {
+        document.getElementById("kpiLatency").textContent = "-- ms";
+        document.getElementById("kpiFps").textContent = "Throughput: -- FPS";
+      }
+
+      document.getElementById("kpiDefects").textContent = session.totalDefects;
+
+      const sortedClasses = Object.entries(session.defectCounts).sort((a, b) => b[1] - a[1]);
+      document.getElementById("kpiTopDefect").textContent = sortedClasses.length
+        ? `Top class: ${sortedClasses[0][0]} (${sortedClasses[0][1]})`
+        : "Top class: none";
+
+      const pareto = document.getElementById("paretoChart");
+      if (!sortedClasses.length) {
+        pareto.innerHTML = `Run an inspection or click <strong>Run 6-Board Batch Sim</strong> to populate defect analytics.`;
+      } else {
+        const maxVal = sortedClasses[0][1];
+        pareto.innerHTML = sortedClasses.map(([cls, cnt]) => `
+          <div class="pareto-row">
+            <span style="overflow:hidden; text-overflow:ellipsis;">${cls}</span>
+            <div class="pareto-track"><div class="pareto-fill" style="width:${Math.max(8, (cnt / maxVal) * 100)}%"></div></div>
+            <strong style="text-align:right;">${cnt}</strong>
+          </div>
+        `).join("");
+      }
+
+      const histBody = document.getElementById("historyTable");
+      exportCsvBtn.disabled = !session.history.length;
+      if (!session.history.length) {
+        histBody.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">No boards inspected in this session yet.</td></tr>`;
+      } else {
+        histBody.innerHTML = session.history.slice(0, 20).map(h => `
+          <tr>
+            <td style="color:var(--muted);">${h.time}</td>
+            <td>${h.board}</td>
+            <td><span class="badge ${h.qa}" style="font-size:0.7rem; padding:2px 7px;">${h.qa}</span></td>
+            <td>${h.defects}</td>
+            <td>${h.inferMs} ms</td>
+          </tr>
+        `).join("");
+      }
+    }
+
     async function refreshHealth() {
       try {
         const res = await fetch("/health");
         const data = await res.json();
         document.getElementById("engineMode").textContent = data.engine_mode;
-        document.getElementById("providerInfo").textContent = (data.active_providers || []).join(", ");
+        document.getElementById("modelVer").textContent = data.model_version;
         document.getElementById("memInfo").textContent = `${data.system.process_rss_mb} MB`;
       } catch (err) {
         document.getElementById("engineMode").textContent = "offline";
       }
     }
 
-    async function inspectBlob(blob, filename = "pcb.jpg") {
+    async function inspectBlob(blob, filename = "pcb.jpg", opts = { recordHistory: true }) {
       lastBlob = blob;
       lastFilename = filename;
+      if (lastRawUrl) URL.revokeObjectURL(lastRawUrl);
+      lastRawUrl = URL.createObjectURL(blob);
+      showingRaw = false;
+
       const form = new FormData();
       form.append("file", blob, filename);
       const url = `/predict?conf=${confSlider.value}&iou=${iouSlider.value}&include_annotated=true`;
@@ -325,12 +599,15 @@
       const res = await fetch(url, { method: "POST", body: form });
       if (!res.ok) {
         alert("Inspection failed: " + (await res.text()));
-        return;
+        return null;
       }
       const data = await res.json();
 
-      const viewport = document.getElementById("viewport");
-      viewport.innerHTML = `<img src="data:image/jpeg;base64,${data.annotated_image_base64}" alt="Annotated PCB" />`;
+      lastAnnotatedSrc = `data:image/jpeg;base64,${data.annotated_image_base64}`;
+      toggleViewBtn.disabled = false;
+      toggleViewBtn.textContent = "View Raw Image";
+      document.getElementById("viewport").innerHTML = `<img src="${lastAnnotatedSrc}" alt="Annotated PCB" />`;
+      document.getElementById("currentBoardName").textContent = filename;
 
       const badge = document.getElementById("qaBadge");
       badge.className = `badge ${data.qa_status}`;
@@ -341,10 +618,19 @@
         : (data.qa_status === "PASS" ? "Board passed all QA checks" : "Non-critical anomalies detected");
       document.getElementById("verdictSub").textContent = criticalText;
 
-      document.getElementById("inferMs").textContent = `${data.latency.inference_ms} ms`;
-      document.getElementById("e2eMs").textContent = `${data.latency.total_ms} ms`;
-      document.getElementById("defectCount").textContent = data.defect_count;
+      const pre = data.latency.preprocess_ms;
+      const inf = data.latency.inference_ms;
+      const post = data.latency.postprocess_ms;
+      const pipeSum = Math.max(pre + inf + post, 0.1);
+      document.getElementById("preMs").textContent = `${pre} ms`;
+      document.getElementById("inferMs").textContent = `${inf} ms`;
+      document.getElementById("postMs").textContent = `${post} ms`;
+      document.getElementById("e2eMs").textContent = `${data.latency.total_ms} ms total`;
+      document.getElementById("barPre").style.width = `${Math.max(4, (pre / pipeSum) * 100)}%`;
+      document.getElementById("barInf").style.width = `${Math.max(10, (inf / pipeSum) * 100)}%`;
+      document.getElementById("barPost").style.width = `${Math.max(4, (post / pipeSum) * 100)}%`;
 
+      document.getElementById("defectCount").textContent = data.defect_count;
       const tbody = document.getElementById("detTable");
       if (!data.detections.length) {
         tbody.innerHTML = `<tr><td colspan="3" style="color:var(--pass);">No defects detected — board passed inspection.</td></tr>`;
@@ -357,17 +643,29 @@
           </tr>
         `).join("");
       }
+
+      if (opts.recordHistory) {
+        session.inspected += 1;
+        if (data.qa_status === "PASS") session.passed += 1; else session.failed += 1;
+        session.totalInferMs += inf;
+        session.totalDefects += data.defect_count;
+        for (const d of data.detections) {
+          session.defectCounts[d.class_name] = (session.defectCounts[d.class_name] || 0) + 1;
+        }
+        session.history.unshift({
+          time: new Date().toLocaleTimeString(),
+          board: filename,
+          qa: data.qa_status,
+          defects: data.defect_count,
+          classes: [...new Set(data.detections.map(d => d.class_name))].join("; "),
+          inferMs: inf,
+          totalMs: data.latency.total_ms
+        });
+        renderSessionAnalytics();
+      }
       refreshHealth();
+      return data;
     }
-
-    document.getElementById("fileInput").addEventListener("change", async (e) => {
-      const file = e.target.files[0];
-      if (file) await inspectBlob(file, file.name);
-    });
-
-    let realSamples = [];
-    let realIdx = 0;
-    const realSampleBtn = document.getElementById("realSampleBtn");
 
     async function loadRealSampleList() {
       try {
@@ -376,9 +674,15 @@
         realSamples = data.samples || [];
         if (realSamples.length) {
           realSampleBtn.textContent = `Test Real PCB Photo (1/${realSamples.length})`;
+          batchSimBtn.textContent = `Run ${realSamples.length}-Board Batch Sim`;
         }
       } catch (err) {}
     }
+
+    document.getElementById("fileInput").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (file) await inspectBlob(file, file.name);
+    });
 
     realSampleBtn.addEventListener("click", async () => {
       if (!realSamples.length) {
@@ -391,6 +695,20 @@
       realSampleBtn.textContent = `Test Real PCB Photo (${realIdx + 1}/${realSamples.length})`;
       const res = await fetch(`/real-samples/${encodeURIComponent(fname)}`);
       await inspectBlob(await res.blob(), fname);
+    });
+
+    batchSimBtn.addEventListener("click", async () => {
+      if (!realSamples.length) return;
+      batchSimBtn.disabled = true;
+      const origLabel = batchSimBtn.textContent;
+      for (let i = 0; i < realSamples.length; i++) {
+        batchSimBtn.textContent = `Inspecting ${i + 1}/${realSamples.length}...`;
+        const fname = realSamples[i];
+        const res = await fetch(`/real-samples/${encodeURIComponent(fname)}`);
+        await inspectBlob(await res.blob(), fname);
+      }
+      batchSimBtn.textContent = origLabel;
+      batchSimBtn.disabled = false;
     });
 
     document.getElementById("sampleCleanBtn").addEventListener("click", async () => {

@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VisionInspect AI — Edge-AI Industrial QA Console (Cloudflare)</title>
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
+  <style>
+    :root {
+      --bg: #090e15;
+      --panel: #111924;
+      --panel-alt: #182231;
+      --border: #253449;
+      --text: #e6edf7;
+      --muted: #8ea0b8;
+      --accent: #38bdf8;
+      --cf: #f38020;
+      --pass: #22c55e;
+      --fail: #ef4444;
+      --warn: #f59e0b;
+      --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(17, 25, 36, 0.94);
+      padding: 14px 26px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-dot {
+      width: 11px; height: 11px; border-radius: 50%;
+      background: var(--cf); box-shadow: 0 0 12px var(--cf);
+    }
+    .brand h1 { font-size: 1.12rem; font-weight: 700; letter-spacing: 0.3px; }
+    .brand span { font-size: 0.78rem; color: var(--muted); display: block; }
+    .status-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .pill strong { color: var(--text); }
+    .container { max-width: 1320px; margin: 18px auto 40px; padding: 0 20px; }
+
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 820px) { .kpi-strip { grid-template-columns: repeat(2, 1fr); } }
+    .kpi-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 16px;
+    }
+    .kpi-card .label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
+    .kpi-card .val { font-size: 1.45rem; font-weight: 700; margin-top: 3px; }
+    .kpi-card .sub { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+
+    .model-strip {
+      background: linear-gradient(90deg, rgba(243,128,32,0.10), rgba(56,189,248,0.08));
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 16px;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .model-strip strong { color: var(--text); }
+
+    .grid-main {
+      display: grid;
+      grid-template-columns: 1.32fr 1fr;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 960px) { .grid-main { grid-template-columns: 1fr; } }
+
+    .grid-bottom {
+      display: grid;
+      grid-template-columns: 1fr 1.35fr;
+      gap: 18px;
+    }
+    @media (max-width: 960px) { .grid-bottom { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+    .card h2 {
+      font-size: 0.88rem;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+    }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    button, .file-btn {
+      background: var(--panel-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    button:hover, .file-btn:hover { border-color: var(--accent); color: var(--accent); }
+    button.primary { background: #0284c7; border-color: #0284c7; color: #fff; }
+    button.primary:hover { background: #0369a1; color: #fff; }
+    button.batch { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+    button.batch:hover { background: #4338ca; color: #fff; }
+    button.small { padding: 5px 10px; font-size: 0.75rem; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    input[type="file"] { display: none; }
+
+    .sliders {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding: 11px 12px;
+      background: var(--panel-alt);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .slider-group label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    .slider-group input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+    .viewport {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      max-height: 490px;
+      background: #060a0f;
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+    .viewport canvas { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .placeholder { text-align: center; color: var(--muted); font-size: 0.88rem; padding: 20px; }
+
+    .verdict {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 15px;
+      border-radius: 10px;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .badge {
+      padding: 4px 13px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      letter-spacing: 0.6px;
+    }
+    .badge.PASS { background: rgba(34, 197, 94, 0.16); color: var(--pass); border: 1px solid var(--pass); }
+    .badge.FAIL { background: rgba(239, 68, 68, 0.16); color: var(--fail); border: 1px solid var(--fail); }
+    .badge.IDLE { background: rgba(142, 160, 184, 0.15); color: var(--muted); border: 1px solid var(--border); }
+
+    .latency-box {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 11px 12px;
+      margin-bottom: 14px;
+    }
+    .latency-bar {
+      display: flex;
+      height: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #0b1017;
+      margin: 7px 0;
+    }
+    .seg-pre { background: var(--accent); }
+    .seg-inf { background: var(--purple); }
+    .seg-post { background: var(--warn); }
+    .latency-legend {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.74rem;
+      color: var(--muted);
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+
+    .pareto-row {
+      display: grid;
+      grid-template-columns: 145px 1fr 34px;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 0.78rem;
+    }
+    .pareto-track {
+      height: 10px;
+      background: var(--panel-alt);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .pareto-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #38bdf8, #ef4444);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.72rem; text-transform: uppercase; }
+    .scroll-table { max-height: 220px; overflow-y: auto; }
+    .links { margin-top: 12px; display: flex; gap: 14px; font-size: 0.78rem; flex-wrap: wrap; }
+    .links a { color: var(--accent); text-decoration: none; }
+    .links a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div>
+        <h1>VisionInspect AI</h1>
+        <span>Edge-AI Industrial PCB Defect Detection · Cloudflare Workers + ONNX Runtime Web</span>
+      </div>
+    </div>
+    <div class="status-pills">
+      <div class="pill">Engine: <strong id="engineMode">loading ONNX...</strong></div>
+      <div class="pill">Model: <strong id="modelVer">v3.0.0-real-solder-5k</strong></div>
+      <div class="pill">Host: <strong style="color:var(--cf);">Cloudflare Edge</strong></div>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="kpi-strip">
+      <div class="kpi-card">
+        <div class="label">Boards Inspected</div>
+        <div class="val" id="kpiTotal">0</div>
+        <div class="sub" id="kpiPassFail">0 PASS · 0 FAIL</div>
+      </div>
+      <div class="kpi-card">
+        <div class="label">First-Pass Yield</div>
+        <div class="val" id="kpiYield">--%</div>
+        <div class="sub">QA Gate Pass Ratio</div>
+      </div>
+      <div class="kpi-card">
+        <div class="label">Avg Inference</div>
+        <div class="val" id="kpiLatency">-- ms</div>
+        <div class="sub" id="kpiFps">Throughput: -- FPS</div>
+      </div>
+      <div class="kpi-card">
+        <div class="label">Total Defects Caught</div>
+        <div class="val" id="kpiDefects">0</div>
+        <div class="sub" id="kpiTopDefect">Top class: none</div>
+      </div>
+    </div>
+
+    <div class="model-strip">
+      <div><strong>Model:</strong> YOLO11n ONNX FP32 (10.18 MB) · <strong>Dataset:</strong> 5,209 Real PCBs (14,101 defects, 9 classes)</div>
+      <div><strong>Accuracy:</strong> 71.1% mAP@50 · 97.4% <code>insufficient_solder</code> · 91.5% <code>missing_component</code> · 87.9% <code>solder_bridge</code></div>
+      <div><strong>Benchmarks:</strong> 80.0 FPS (RTX 3050 Ti CUDA) · 32.5 FPS (ONNX CPU) · Live WASM Edge Inference</div>
+    </div>
+
+    <div class="grid-main">
+      <section class="card">
+        <div class="card-head">
+          <h2>Inspection Camera Feed</h2>
+          <button class="small" id="toggleViewBtn" disabled>View Raw Image</button>
+        </div>
+        <div class="controls">
+          <label class="file-btn">
+            Upload PCB Image
+            <input type="file" id="fileInput" accept="image/*" />
+          </label>
+          <button class="primary" id="realSampleBtn" disabled>Test Real PCB Photo (1/6)</button>
+          <button class="batch" id="batchSimBtn" disabled>Run 6-Board Batch Sim</button>
+        </div>
+
+        <div class="sliders">
+          <div class="slider-group">
+            <label>Confidence Threshold <strong id="confVal">0.30</strong></label>
+            <input type="range" id="confSlider" min="0.10" max="0.90" step="0.05" value="0.30" />
+          </div>
+          <div class="slider-group">
+            <label>NMS IoU Threshold <strong id="iouVal">0.45</strong></label>
+            <input type="range" id="iouSlider" min="0.10" max="0.90" step="0.05" value="0.45" />
+          </div>
+        </div>
+
+        <div class="viewport" id="viewport">
+          <div class="placeholder" id="placeholderMsg">
+            Loading YOLO11n ONNX model (10.18 MB) into ONNX Runtime WebAssembly...
+          </div>
+          <canvas id="outputCanvas" style="display:none;"></canvas>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Quality Assurance Report</h2>
+          <span style="font-size:0.75rem; color:var(--muted);" id="currentBoardName">No board loaded</span>
+        </div>
+
+        <div class="verdict">
+          <div>
+            <div style="font-size:0.74rem; color:var(--muted);">QA GATE DECISION</div>
+            <div id="verdictSub" style="font-size:0.84rem; color:var(--text);">Waiting for inspection...</div>
+          </div>
+          <div id="qaBadge" class="badge IDLE">IDLE</div>
+        </div>
+
+        <div class="latency-box">
+          <div style="display:flex; justify-content:space-between; font-size:0.74rem; color:var(--muted);">
+            <span>PIPELINE LATENCY BREAKDOWN</span>
+            <strong id="e2eMs" style="color:var(--text);">-- ms total</strong>
+          </div>
+          <div class="latency-bar">
+            <div class="seg-pre" id="barPre" style="width:15%"></div>
+            <div class="seg-inf" id="barInf" style="width:75%"></div>
+            <div class="seg-post" id="barPost" style="width:10%"></div>
+          </div>
+          <div class="latency-legend">
+            <span><span class="dot" style="background:var(--accent)"></span>Preprocess: <strong id="preMs">-- ms</strong></span>
+            <span><span class="dot" style="background:var(--purple)"></span>ONNX WASM: <strong id="inferMs">-- ms</strong></span>
+            <span><span class="dot" style="background:var(--warn)"></span>NMS Postprocess: <strong id="postMs">-- ms</strong></span>
+          </div>
+        </div>
+
+        <h2 style="margin-bottom:8px;">Detected Anomalies (<span id="defectCount">0</span>)</h2>
+        <div class="scroll-table">
+          <table>
+            <thead>
+              <tr>
+                <th>Defect Class</th>
+                <th>Confidence</th>
+                <th>Bounding Box (px)</th>
+              </tr>
+            </thead>
+            <tbody id="detTable">
+              <tr><td colspan="3" style="color:var(--muted);">No detections yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="links">
+          <a href="/api/health" target="_blank">Edge Health JSON</a>
+          <a href="/api/model/info" target="_blank">Model Metadata JSON</a>
+          <a href="/api/real-samples" target="_blank">Test Samples JSON</a>
+          <a href="https://github.com/Haz1624/pcb-defect-detection" target="_blank">GitHub Repo</a>
+        </div>
+      </section>
+    </div>
+
+    <div class="grid-bottom">
+      <section class="card">
+        <div class="card-head">
+          <h2>Defect Breakdown (Pareto)</h2>
+          <button class="small" id="resetStatsBtn">Reset Session</button>
+        </div>
+        <div id="paretoChart" style="color:var(--muted); font-size:0.82rem;">
+          Run an inspection or click <strong>Run 6-Board Batch Sim</strong> to populate defect analytics.
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Inspection Audit History</h2>
+          <button class="small" id="exportCsvBtn" disabled>Export QA Report (CSV)</button>
+        </div>
+        <div class="scroll-table">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Board</th>
+                <th>QA Gate</th>
+                <th>Defects</th>
+                <th>Latency</th>
+              </tr>
+            </thead>
+            <tbody id="historyTable">
+              <tr><td colspan="5" style="color:var(--muted);">No boards inspected in this session yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const IMG_SIZE = 640;
+    const CLASSES = [
+      "insufficient_solder",
+      "excess_solder",
+      "solder_bridge",
+      "solder_void",
+      "missing_component",
+      "shifted_component",
+      "burn",
+      "physical_damage",
+      "oxidation"
+    ];
+    const CRITICAL_CLASSES = new Set([
+      "solder_bridge",
+      "missing_component",
+      "insufficient_solder",
+      "burn",
+      "physical_damage"
+    ]);
+    const CLASS_COLORS = {
+      insufficient_solder: "#ffd700",
+      excess_solder: "#38bdf8",
+      solder_bridge: "#ef4444",
+      solder_void: "#e879f9",
+      missing_component: "#fb923c",
+      shifted_component: "#34d399",
+      burn: "#dc2626",
+      physical_damage: "#f87171",
+      oxidation: "#2dd4bf"
+    };
+    const REAL_SAMPLES = [
+      "real_pcb_01.jpg",
+      "real_pcb_02.jpg",
+      "real_pcb_03.jpg",
+      "real_pcb_04.jpg",
+      "real_pcb_05.jpg",
+      "real_pcb_06.jpg"
+    ];
+
+    const confSlider = document.getElementById("confSlider");
+    const iouSlider = document.getElementById("iouSlider");
+    const confVal = document.getElementById("confVal");
+    const iouVal = document.getElementById("iouVal");
+    const toggleViewBtn = document.getElementById("toggleViewBtn");
+    const exportCsvBtn = document.getElementById("exportCsvBtn");
+    const realSampleBtn = document.getElementById("realSampleBtn");
+    const batchSimBtn = document.getElementById("batchSimBtn");
+    const outputCanvas = document.getElementById("outputCanvas");
+    const placeholderMsg = document.getElementById("placeholderMsg");
+
+    let ortSession = null;
+    let lastImage = null;
+    let lastFilename = "pcb.jpg";
+    let lastResult = null;
+    let showingRaw = false;
+    let sliderTimer = null;
+    let realIdx = 0;
+
+    const session = {
+      inspected: 0,
+      passed: 0,
+      failed: 0,
+      totalInferMs: 0,
+      totalDefects: 0,
+      defectCounts: {},
+      history: []
+    };
+
+    async function initOnnxEngine() {
+      try {
+        ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+        ort.env.wasm.numThreads = 1;
+        ortSession = await ort.InferenceSession.create("/models/best_fp32.onnx", {
+          executionProviders: ["wasm"]
+        });
+        document.getElementById("engineMode").textContent = "onnxruntime-web (WASM)";
+        realSampleBtn.disabled = false;
+        batchSimBtn.disabled = false;
+        placeholderMsg.innerHTML =
+          'Model ready! Upload a real PCB photo, click <strong>Test Real PCB Photo</strong>, or click <strong>Run 6-Board Batch Sim</strong>.';
+      } catch (err) {
+        console.error(err);
+        document.getElementById("engineMode").textContent = "load error";
+        placeholderMsg.textContent = "Failed to initialize ONNX Runtime Web: " + err.message;
+      }
+    }
+
+    function preprocessLetterbox(img) {
+      const origW = img.naturalWidth || img.width;
+      const origH = img.naturalHeight || img.height;
+      const scale = Math.min(IMG_SIZE / origW, IMG_SIZE / origH);
+      const newW = Math.round(origW * scale);
+      const newH = Math.round(origH * scale);
+      const padW = (IMG_SIZE - newW) / 2;
+      const padH = (IMG_SIZE - newH) / 2;
+
+      const off = document.createElement("canvas");
+      off.width = IMG_SIZE;
+      off.height = IMG_SIZE;
+      const ctx = off.getContext("2d");
+      ctx.fillStyle = "rgb(114, 114, 114)";
+      ctx.fillRect(0, 0, IMG_SIZE, IMG_SIZE);
+      ctx.drawImage(img, Math.round(padW), Math.round(padH), newW, newH);
+
+      const pixels = ctx.getImageData(0, 0, IMG_SIZE, IMG_SIZE).data;
+      const area = IMG_SIZE * IMG_SIZE;
+      const floatData = new Float32Array(3 * area);
+      for (let i = 0; i < area; i++) {
+        const idx = i * 4;
+        floatData[i] = pixels[idx] / 255.0;
+        floatData[area + i] = pixels[idx + 1] / 255.0;
+        floatData[2 * area + i] = pixels[idx + 2] / 255.0;
+      }
+      const tensor = new ort.Tensor("float32", floatData, [1, 3, IMG_SIZE, IMG_SIZE]);
+      return { tensor, scale, padW, padH, origW, origH };
+    }
+
+    function computeIoU(a, b) {
+      const xx1 = Math.max(a[0], b[0]);
+      const yy1 = Math.max(a[1], b[1]);
+      const xx2 = Math.min(a[2], b[2]);
+      const yy2 = Math.min(a[3], b[3]);
+      const inter = Math.max(0, xx2 - xx1) * Math.max(0, yy2 - yy1);
+      const areaA = Math.max(0, a[2] - a[0]) * Math.max(0, a[3] - a[1]);
+      const areaB = Math.max(0, b[2] - b[0]) * Math.max(0, b[3] - b[1]);
+      return inter / Math.max(areaA + areaB - inter, 1e-6);
+    }
+
+    function postprocessYolo(outputTensor, meta, confThresh, iouThresh) {
+      const data = outputTensor.data;
+      const dims = outputTensor.dims; // [1, 4 + C, N]
+      const features = dims[1];
+      const numAnchors = dims[2];
+      const numClasses = features - 4;
+
+      const candidates = [];
+      for (let i = 0; i < numAnchors; i++) {
+        let bestCls = 0;
+        let bestScore = 0;
+        for (let c = 0; c < numClasses; c++) {
+          const score = data[(4 + c) * numAnchors + i];
+          if (score > bestScore) {
+            bestScore = score;
+            bestCls = c;
+          }
+        }
+        if (bestScore < confThresh) continue;
+
+        const cx = data[i];
+        const cy = data[numAnchors + i];
+        const bw = data[2 * numAnchors + i];
+        const bh = data[3 * numAnchors + i];
+
+        const x1 = Math.max(0, Math.min(meta.origW, (cx - bw / 2 - meta.padW) / meta.scale));
+        const y1 = Math.max(0, Math.min(meta.origH, (cy - bh / 2 - meta.padH) / meta.scale));
+        const x2 = Math.max(0, Math.min(meta.origW, (cx + bw / 2 - meta.padW) / meta.scale));
+        const y2 = Math.max(0, Math.min(meta.origH, (cy + bh / 2 - meta.padH) / meta.scale));
+
+        candidates.push({
+          class_id: bestCls,
+          class_name: CLASSES[bestCls] || `class_${bestCls}`,
+          confidence: bestScore,
+          bbox: [x1, y1, x2, y2]
+        });
+      }
+
+      // Class-aware NMS
+      candidates.sort((a, b) => b.confidence - a.confidence);
+      const kept = [];
+      const suppressed = new Uint8Array(candidates.length);
+      for (let i = 0; i < candidates.length; i++) {
+        if (suppressed[i]) continue;
+        kept.push(candidates[i]);
+        for (let j = i + 1; j < candidates.length; j++) {
+          if (suppressed[j] || candidates[j].class_id !== candidates[i].class_id) continue;
+          if (computeIoU(candidates[i].bbox, candidates[j].bbox) > iouThresh) {
+            suppressed[j] = 1;
+          }
+        }
+      }
+      return kept;
+    }
+
+    function drawInspectionCanvas(img, result, rawOnly = false) {
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      outputCanvas.width = w;
+      outputCanvas.height = h;
+      outputCanvas.style.display = "block";
+      placeholderMsg.style.display = "none";
+
+      const ctx = outputCanvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, w, h);
+      if (rawOnly || !result) return;
+
+      const scaleStroke = Math.max(2, Math.round(Math.min(w, h) / 260));
+      const fontSize = Math.max(13, Math.round(Math.min(w, h) / 36));
+      ctx.font = `700 ${fontSize}px -apple-system, sans-serif`;
+
+      for (const det of result.detections) {
+        const [x1, y1, x2, y2] = det.bbox;
+        const color = CLASS_COLORS[det.class_name] || "#38bdf8";
+        ctx.strokeStyle = color;
+        ctx.lineWidth = scaleStroke;
+        ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+
+        const label = `${det.class_name} ${(det.confidence * 100).toFixed(0)}%`;
+        const tw = ctx.measureText(label).width;
+        const th = fontSize + 6;
+        const ly = Math.max(th, y1);
+        ctx.fillStyle = color;
+        ctx.fillRect(x1, ly - th, tw + 10, th);
+        ctx.fillStyle = "#0b1017";
+        ctx.fillText(label, x1 + 5, ly - 5);
+      }
+
+      // QA status banner
+      const bannerText = `QA: ${result.qa_status} | Defects: ${result.detections.length} | ${result.inference_ms}ms`;
+      const bFont = Math.max(15, Math.round(Math.min(w, h) / 30));
+      ctx.font = `700 ${bFont}px -apple-system, sans-serif`;
+      const bw = ctx.measureText(bannerText).width + 20;
+      const bh = bFont + 14;
+      ctx.fillStyle = result.qa_status === "PASS" ? "rgba(34,197,94,0.92)" : "rgba(239,68,68,0.92)";
+      ctx.fillRect(12, 12, bw, bh);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(bannerText, 22, 12 + bFont + 2);
+    }
+
+    function renderSessionAnalytics() {
+      document.getElementById("kpiTotal").textContent = session.inspected;
+      document.getElementById("kpiPassFail").textContent = `${session.passed} PASS · ${session.failed} FAIL`;
+      document.getElementById("kpiYield").textContent = session.inspected
+        ? `${((session.passed / session.inspected) * 100).toFixed(1)}%`
+        : "--%";
+
+      if (session.inspected) {
+        const avg = session.totalInferMs / session.inspected;
+        document.getElementById("kpiLatency").textContent = `${avg.toFixed(1)} ms`;
+        document.getElementById("kpiFps").textContent = `Throughput: ${(1000 / Math.max(avg, 0.1)).toFixed(1)} FPS`;
+      } else {
+        document.getElementById("kpiLatency").textContent = "-- ms";
+        document.getElementById("kpiFps").textContent = "Throughput: -- FPS";
+      }
+
+      document.getElementById("kpiDefects").textContent = session.totalDefects;
+      const sortedClasses = Object.entries(session.defectCounts).sort((a, b) => b[1] - a[1]);
+      document.getElementById("kpiTopDefect").textContent = sortedClasses.length
+        ? `Top class: ${sortedClasses[0][0]} (${sortedClasses[0][1]})`
+        : "Top class: none";
+
+      const pareto = document.getElementById("paretoChart");
+      if (!sortedClasses.length) {
+        pareto.innerHTML = `Run an inspection or click <strong>Run 6-Board Batch Sim</strong> to populate defect analytics.`;
+      } else {
+        const maxVal = sortedClasses[0][1];
+        pareto.innerHTML = sortedClasses.map(([cls, cnt]) => `
+          <div class="pareto-row">
+            <span style="overflow:hidden; text-overflow:ellipsis;">${cls}</span>
+            <div class="pareto-track"><div class="pareto-fill" style="width:${Math.max(8, (cnt / maxVal) * 100)}%"></div></div>
+            <strong style="text-align:right;">${cnt}</strong>
+          </div>
+        `).join("");
+      }
+
+      const histBody = document.getElementById("historyTable");
+      exportCsvBtn.disabled = !session.history.length;
+      if (!session.history.length) {
+        histBody.innerHTML = `<tr><td colspan="5" style="color:var(--muted);">No boards inspected in this session yet.</td></tr>`;
+      } else {
+        histBody.innerHTML = session.history.slice(0, 20).map(h => `
+          <tr>
+            <td style="color:var(--muted);">${h.time}</td>
+            <td>${h.board}</td>
+            <td><span class="badge ${h.qa}" style="font-size:0.7rem; padding:2px 7px;">${h.qa}</span></td>
+            <td>${h.defects}</td>
+            <td>${h.inferMs} ms</td>
+          </tr>
+        `).join("");
+      }
+    }
+
+    async function inspectImage(img, filename, opts = { recordHistory: true }) {
+      if (!ortSession) return null;
+      lastImage = img;
+      lastFilename = filename;
+      showingRaw = false;
+
+      const confThresh = Number(confSlider.value);
+      const iouThresh = Number(iouSlider.value);
+
+      const t0 = performance.now();
+      const meta = preprocessLetterbox(img);
+      const t1 = performance.now();
+
+      const feeds = {};
+      feeds[ortSession.inputNames[0]] = meta.tensor;
+      const outMap = await ortSession.run(feeds);
+      const t2 = performance.now();
+
+      const detections = postprocessYolo(outMap[ortSession.outputNames[0]], meta, confThresh, iouThresh);
+      const t3 = performance.now();
+
+      const preMs = Number((t1 - t0).toFixed(1));
+      const infMs = Number((t2 - t1).toFixed(1));
+      const postMs = Number((t3 - t2).toFixed(1));
+      const totalMs = Number((t3 - t0).toFixed(1));
+
+      const criticalFound = [...new Set(detections.map(d => d.class_name).filter(c => CRITICAL_CLASSES.has(c)))];
+      const qaStatus = detections.length > 0 ? "FAIL" : "PASS";
+      const result = {
+        qa_status: qaStatus,
+        critical_defects: criticalFound,
+        detections,
+        preprocess_ms: preMs,
+        inference_ms: infMs,
+        postprocess_ms: postMs,
+        total_ms: totalMs
+      };
+      lastResult = result;
+
+      drawInspectionCanvas(img, result, false);
+      toggleViewBtn.disabled = false;
+      toggleViewBtn.textContent = "View Raw Image";
+      document.getElementById("currentBoardName").textContent = filename;
+
+      const badge = document.getElementById("qaBadge");
+      badge.className = `badge ${qaStatus}`;
+      badge.textContent = qaStatus;
+
+      document.getElementById("verdictSub").textContent = criticalFound.length
+        ? `Critical: ${criticalFound.join(", ")}`
+        : (qaStatus === "PASS" ? "Board passed all QA checks" : "Non-critical anomalies detected");
+
+      const pipeSum = Math.max(preMs + infMs + postMs, 0.1);
+      document.getElementById("preMs").textContent = `${preMs} ms`;
+      document.getElementById("inferMs").textContent = `${infMs} ms`;
+      document.getElementById("postMs").textContent = `${postMs} ms`;
+      document.getElementById("e2eMs").textContent = `${totalMs} ms total`;
+      document.getElementById("barPre").style.width = `${Math.max(4, (preMs / pipeSum) * 100)}%`;
+      document.getElementById("barInf").style.width = `${Math.max(10, (infMs / pipeSum) * 100)}%`;
+      document.getElementById("barPost").style.width = `${Math.max(4, (postMs / pipeSum) * 100)}%`;
+
+      document.getElementById("defectCount").textContent = detections.length;
+      const tbody = document.getElementById("detTable");
+      if (!detections.length) {
+        tbody.innerHTML = `<tr><td colspan="3" style="color:var(--pass);">No defects detected — board passed inspection.</td></tr>`;
+      } else {
+        tbody.innerHTML = detections.map(d => `
+          <tr>
+            <td><strong>${d.class_name}</strong></td>
+            <td>${(d.confidence * 100).toFixed(1)}%</td>
+            <td style="color:var(--muted); font-family:monospace;">[${d.bbox.map(v => Math.round(v)).join(", ")}]</td>
+          </tr>
+        `).join("");
+      }
+
+      if (opts.recordHistory) {
+        session.inspected += 1;
+        if (qaStatus === "PASS") session.passed += 1; else session.failed += 1;
+        session.totalInferMs += infMs;
+        session.totalDefects += detections.length;
+        for (const d of detections) {
+          session.defectCounts[d.class_name] = (session.defectCounts[d.class_name] || 0) + 1;
+        }
+        session.history.unshift({
+          time: new Date().toLocaleTimeString(),
+          board: filename,
+          qa: qaStatus,
+          defects: detections.length,
+          classes: [...new Set(detections.map(d => d.class_name))].join("; "),
+          inferMs: infMs,
+          totalMs: totalMs
+        });
+        renderSessionAnalytics();
+      }
+      return result;
+    }
+
+    function loadImageFromUrl(url) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = url;
+      });
+    }
+
+    function scheduleReinspect() {
+      if (!lastImage || !ortSession) return;
+      clearTimeout(sliderTimer);
+      sliderTimer = setTimeout(() => {
+        inspectImage(lastImage, lastFilename, { recordHistory: false });
+      }, 160);
+    }
+
+    confSlider.addEventListener("input", () => {
+      confVal.textContent = Number(confSlider.value).toFixed(2);
+      scheduleReinspect();
+    });
+    iouSlider.addEventListener("input", () => {
+      iouVal.textContent = Number(iouSlider.value).toFixed(2);
+      scheduleReinspect();
+    });
+
+    toggleViewBtn.addEventListener("click", () => {
+      if (!lastImage) return;
+      showingRaw = !showingRaw;
+      drawInspectionCanvas(lastImage, lastResult, showingRaw);
+      toggleViewBtn.textContent = showingRaw ? "View Annotated" : "View Raw Image";
+    });
+
+    document.getElementById("resetStatsBtn").addEventListener("click", () => {
+      session.inspected = 0;
+      session.passed = 0;
+      session.failed = 0;
+      session.totalInferMs = 0;
+      session.totalDefects = 0;
+      session.defectCounts = {};
+      session.history = [];
+      renderSessionAnalytics();
+    });
+
+    exportCsvBtn.addEventListener("click", () => {
+      if (!session.history.length) return;
+      const header = ["timestamp", "board", "qa_status", "defect_count", "classes", "inference_ms", "total_ms"];
+      const rows = session.history.map(h => [
+        h.time, h.board, h.qa, h.defects, `"${h.classes}"`, h.inferMs, h.totalMs
+      ].join(","));
+      const csv = [header.join(","), ...rows].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `vision_inspect_qa_report_${Date.now()}.csv`;
+      a.click();
+    });
+
+    document.getElementById("fileInput").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      try {
+        const img = await loadImageFromUrl(url);
+        await inspectImage(img, file.name);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    });
+
+    realSampleBtn.addEventListener("click", async () => {
+      const fname = REAL_SAMPLES[realIdx % REAL_SAMPLES.length];
+      realIdx = (realIdx + 1) % REAL_SAMPLES.length;
+      realSampleBtn.textContent = `Test Real PCB Photo (${realIdx + 1}/${REAL_SAMPLES.length})`;
+      const img = await loadImageFromUrl(`/samples/${fname}`);
+      await inspectImage(img, fname);
+    });
+
+    batchSimBtn.addEventListener("click", async () => {
+      batchSimBtn.disabled = true;
+      const origLabel = batchSimBtn.textContent;
+      for (let i = 0; i < REAL_SAMPLES.length; i++) {
+        batchSimBtn.textContent = `Inspecting ${i + 1}/${REAL_SAMPLES.length}...`;
+        const fname = REAL_SAMPLES[i];
+        const img = await loadImageFromUrl(`/samples/${fname}`);
+        await inspectImage(img, fname);
+      }
+      batchSimBtn.textContent = origLabel;
+      batchSimBtn.disabled = false;
+    });
+
+    initOnnxEngine();
+  </script>
+</body>
+</html>

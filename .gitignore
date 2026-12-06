@@ -35,3 +35,9 @@ artifacts/benchmarks/*.md
 Thumbs.db
 .vscode/
 .idea/
+
+# Cloudflare Worker build artifacts (source & config stay tracked)
+cloudflare-app/node_modules/
+cloudflare-app/.cloudflare/
+cloudflare-app/dist/
+cloudflare-app/public/models/
