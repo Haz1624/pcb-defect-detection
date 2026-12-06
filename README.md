@@ -2,6 +2,7 @@
 
 [![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=github-actions&logoColor=white)](.github/workflows/ci.yml)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Cloudflare%20Edge-F38020?logo=cloudflare&logoColor=white)](https://vision-inspect-ai.haz1624.workers.dev/)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Haz1624/pcb-defect-detection/blob/main/notebooks/train_yolo26s_colab.ipynb)
 [![Model](https://img.shields.io/badge/Model-YOLO26s%20INT8%20(81.2%25%20mAP%4050)-10B981)](docs/MODEL_CARD.md)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![FastAPI](https://img.shields.io/badge/FastAPI-Serving-009688?logo=fastapi&logoColor=white)](src/vision_inspect/api/main.py)
@@ -106,7 +107,13 @@ pip install -e ".[train,gpu,dev]"
 ```
 *(For CPU-only serving/testing, run `pip install -e ".[dev]"`.)*
 
-### 2. Reproducible Real-PCB Training, Export & Benchmark Pipeline
+### 2. Train `v5.0` on Google Colab (Free T4 GPU — One Click)
+Open **[`notebooks/train_yolo26s_colab.ipynb`](https://colab.research.google.com/github/Haz1624/pcb-defect-detection/blob/main/notebooks/train_yolo26s_colab.ipynb)** in Google Colab (`Runtime -> Change runtime type -> T4 GPU`) and click **Run all**:
+- Automatically mounts **Google Drive** for disconnect-safe checkpoint auto-resume.
+- Downloads, cleans (strips ~1,197 dark fixture frames), and merges **3 verified public PCB datasets** (`ParsaVictor` 5,209 + `keremberke` 189 + `KeenForgeAI/PCB_AoI_KubeEdge-corrected` 1,115 + optional custom Drive photos) via `vision_inspect.data.prepare_v5_colab_dataset`.
+- Trains **`YOLO26s`** for 80 epochs with camera-ready augmentations and exports verified **`yolo26s_int8.onnx` (< 25 MB)** directly to Google Drive.
+
+### 3. Local Reproducible Training, Export & Benchmark Pipeline
 ```powershell
 # 1. Download & prepare the 5,209-image real PCB dataset from Hugging Face
 python -m vision_inspect.data.prepare_large_solder_dataset
@@ -122,7 +129,7 @@ python -m vision_inspect.optimization.benchmark --iterations 40
 ```
 *(An offline synthetic PCB dataset generator is also included via `python -m vision_inspect.data.generate_pcb_dataset` and `.\scripts\run_pipeline.ps1`.)*
 
-### 3. Deploy Serverless Edge-AI App to Cloudflare Workers (`$0/mo`)
+### 4. Deploy Serverless Edge-AI App to Cloudflare Workers (`$0/mo`)
 ```powershell
 # Copy quantized ONNX model into Cloudflare static assets and deploy
 Copy-Item artifacts\models\best_int8.onnx cloudflare-app\public\models\yolo26s_int8.onnx -Force
@@ -131,7 +138,7 @@ npm install
 cf deploy
 ```
 
-### 4. Run Local FastAPI Server, Docker Stack, or Tests
+### 5. Run Local FastAPI Server, Docker Stack, or Tests
 ```powershell
 # Local FastAPI inference server + QA Dashboard (http://127.0.0.1:8000)
 uvicorn vision_inspect.api.main:app --host 127.0.0.1 --port 8000
@@ -161,6 +168,7 @@ pcb-defect-detection/
 ├── configs/                  # Training & serving YAML configurations
 ├── docs/                     # Project Charter, Architecture, Sprint Roadmap, Model Card, UAT
 ├── monitoring/               # Prometheus scrape configuration
+├── notebooks/                # One-click Google Colab GPU training & INT8 export notebook
 ├── scripts/                  # One-command pipeline automation scripts
 ├── src/vision_inspect/
 │   ├── data/                 # Real HF dataset loaders (5k & 189) + synthetic PCB generator
