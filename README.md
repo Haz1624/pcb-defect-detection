@@ -3,7 +3,7 @@
 [![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=github-actions&logoColor=white)](.github/workflows/ci.yml)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Cloudflare%20Edge-F38020?logo=cloudflare&logoColor=white)](https://vision-inspect-ai.haz1624.workers.dev/)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Haz1624/pcb-defect-detection/blob/main/notebooks/train_yolo26s_colab.ipynb)
-[![Model](https://img.shields.io/badge/Model-YOLO26s%20INT8%20(81.2%25%20mAP%4050)-10B981)](docs/MODEL_CARD.md)
+[![Model](https://img.shields.io/badge/Model-YOLO26s%20v5.0%20INT8%20(92.3%25%20mAP%4050)-10B981)](docs/MODEL_CARD.md)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![FastAPI](https://img.shields.io/badge/FastAPI-Serving-009688?logo=fastapi&logoColor=white)](src/vision_inspect/api/main.py)
 [![ONNX Runtime](https://img.shields.io/badge/ONNX%20Runtime-CUDA%20%7C%20CPU%20%7C%20WASM-005CED)](src/vision_inspect/inference/engine.py)
@@ -67,21 +67,23 @@ flowchart LR
 
 Evaluated on **687 unseen real validation boards (734 labeled defects)** from [`ParsaVictor/pcb-solder-defect-detection`](https://huggingface.co/datasets/ParsaVictor/pcb-solder-defect-detection):
 
-### Model Progression (`v2.0` → `v3.0` → `v4.0 Production`)
+### Model Progression (`v2.0` → `v3.0` → `v4.0` → `v5.0 Production`)
 | Release | Model | Dataset | Peak VRAM | Precision | Recall | **mAP@50** | mAP@50-95 | CUDA FPS |
 |---|---|---|---:|---:|---:|---:|---:|---:|
 | `v2.0` | `YOLO11n` (2.6M) | 189 real PCBs | 1.55 GB | 79.1% | 48.4% | 50.2% | 38.0% | 92.0 FPS |
 | `v3.0` | `YOLO11n` (2.6M) | 5,209 real PCBs | 1.58 GB | 68.2% | 71.0% | 71.1% | 43.3% | 80.0 FPS |
-| **`v4.0`** | **`YOLO26s` (9.5M)** | **5,209 real PCBs** | **1.98 GB** | **74.8%** | **78.5%** | **81.2% (+10.1%)** | **48.2%** | **79.6 FPS** (`13.3 ms` p95) |
+| `v4.0` | `YOLO26s` (9.5M) | 5,209 real PCBs (raw) | 1.98 GB | 74.8% | 78.5% | 81.2% | 48.2% | 79.6 FPS |
+| **`v5.0`** | **`YOLO26s` (9.5M)** | **3-dataset clean + balanced (`4,957` train)** | **1.96 GB** | **91.4%** | **85.9%** | **92.3% (+11.1%)** | **58.9%** | **79.6 FPS** (`13.3 ms` p95) |
 
-**`YOLO26s` Per-Class Validation Highlights:**
-- `insufficient_solder`: **97.1% mAP@50** (98.4% Recall)
-- `shifted_component`: **93.0% mAP@50** (93.5% Recall)
-- `missing_component`: **92.1% mAP@50** (90.2% Precision)
-- `solder_bridge`: **89.5% mAP@50** (93.3% Precision)
-- `excess_solder`: **87.0% mAP@50** (82.9% Recall)
-- `physical_damage`: **73.8% mAP@50** *(2× improvement over `YOLO11n`)*
-- `burn`: **48.6% mAP@50** *(2.4× improvement over `YOLO11n`)*
+**`YOLO26s v5.0` Per-Class Validation Highlights (687-board benchmark):**
+- `shifted_component`: **99.7% mAP@50** (100% Precision, 96.5% Recall)
+- `insufficient_solder`: **97.3% mAP@50** (96.8% Recall)
+- `solder_void`: **97.2% mAP@50** *(+28.6% over `v4.0`!)*
+- `physical_damage`: **96.9% mAP@50** *(+23.1% over `v4.0`!)*
+- `missing_component`: **95.0% mAP@50** (100% Precision)
+- `solder_bridge`: **91.1% mAP@50** (93.9% Precision)
+- `excess_solder`: **90.0% mAP@50** (97.0% Precision)
+- `burn`: **70.8% mAP@50** *(+22.2% over `v4.0`!)*
 
 ### `YOLO26s` Runtime & Quantization Benchmark (`640×640`, 40 Iterations)
 | Runtime | Model | Size (MB) | Mean (ms) | p50 (ms) | p95 (ms) | Throughput (FPS) |

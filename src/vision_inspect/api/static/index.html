@@ -444,7 +444,7 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
           </button>
           <h1 class="page-heading" id="pageTitle">PCB Quality Inspection</h1>
-          <span class="page-meta" id="pageMeta">YOLO26s INT8 · 81.2% mAP@50 · FastAPI + ONNX Runtime</span>
+          <span class="page-meta" id="pageMeta">YOLO26s v5.0 INT8 · 92.3% mAP@50 · FastAPI + ONNX Runtime</span>
         </div>
 
         <div class="topbar-actions">
@@ -652,7 +652,8 @@
                     <tbody>
                       <tr><td class="td-mono">v2.0</td><td>YOLO11n (2.6M)</td><td>189 real PCBs</td><td>79.1%</td><td>48.4%</td><td>50.2%</td></tr>
                       <tr><td class="td-mono">v3.0</td><td>YOLO11n (2.6M)</td><td>5,209 real PCBs</td><td>68.2%</td><td>71.0%</td><td>71.1%</td></tr>
-                      <tr><td class="td-mono td-strong">v4.0</td><td class="td-strong">YOLO26s (9.5M)</td><td class="td-strong">5,209 real PCBs</td><td class="td-strong">74.8%</td><td class="td-strong">78.5%</td><td class="td-strong">81.2%</td></tr>
+                      <tr><td class="td-mono">v4.0</td><td>YOLO26s (9.5M)</td><td>5,209 real PCBs</td><td>74.8%</td><td>78.5%</td><td>81.2%</td></tr>
+                      <tr><td class="td-mono td-strong">v5.0</td><td class="td-strong">YOLO26s (9.5M)</td><td class="td-strong">3-dataset clean + balanced</td><td class="td-strong">91.4%</td><td class="td-strong">85.9%</td><td class="td-strong">92.3%</td></tr>
                     </tbody>
                   </table>
                 </div>
@@ -721,7 +722,7 @@
     const session = { inspected: 0, passed: 0, failed: 0, totalInferMs: 0, totalDefects: 0, defectCounts: {}, history: [] };
 
     const VIEW_TITLES = {
-      inspect: ["PCB Quality Inspection", "YOLO26s INT8 · 81.2% mAP@50 · FastAPI + ONNX Runtime"],
+      inspect: ["PCB Quality Inspection", "YOLO26s v5.0 INT8 · 92.3% mAP@50 · FastAPI + ONNX Runtime"],
       analytics: ["Analytics & Audit Log", "Session yield, defect Pareto, and CSV export"],
       benchmarks: ["Model & Benchmarks", "Architecture progression and RTX 3050 Ti profiling"]
     };

@@ -1,0 +1,42 @@
+{
+  "version": "v5.0",
+  "model": "yolo26s",
+  "best_weights": "D:\\antigravity\\vision-inspect-ai\\runs\\detect\\yolo26s_v5\\weights\\best.pt",
+  "train_minutes": 102.2,
+  "peak_vram_gb": 1.96,
+  "v5_clean_val": {
+    "dataset": "v5_merged_clean_val",
+    "precision_pct": 80.52,
+    "recall_pct": 75.63,
+    "map50_pct": 81.6,
+    "map50_95_pct": 50.76,
+    "per_class_map50_pct": {
+      "insufficient_solder": 93.49,
+      "excess_solder": 91.38,
+      "solder_bridge": 81.44,
+      "solder_void": 97.8,
+      "missing_component": 94.97,
+      "shifted_component": 93.23,
+      "burn": 73.98,
+      "physical_damage": 66.63,
+      "oxidation": 41.51
+    }
+  },
+  "v4_baseline_val": {
+    "dataset": "v4_original_val_apples_to_apples",
+    "precision_pct": 91.43,
+    "recall_pct": 85.86,
+    "map50_pct": 92.25,
+    "map50_95_pct": 58.93,
+    "per_class_map50_pct": {
+      "insufficient_solder": 97.33,
+      "excess_solder": 90.0,
+      "solder_bridge": 91.13,
+      "solder_void": 97.22,
+      "missing_component": 94.97,
+      "shifted_component": 99.65,
+      "burn": 70.8,
+      "physical_damage": 96.89
+    }
+  }
+}
