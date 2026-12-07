@@ -1,5 +1,5 @@
-/* VisionInspect AI Offline-Capable Service Worker (v5.0) */
-const CACHE_NAME = "vision-inspect-v5-pwa";
+/* VisionInspect AI Offline-Capable Service Worker (v5.0 r2) */
+const CACHE_NAME = "vision-inspect-v5-pwa-r2";
 const APP_SHELL = [
   "/",
   "/manifest.webmanifest",

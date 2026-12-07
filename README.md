@@ -18,7 +18,7 @@
 
 ## Live Console Preview (`v5.0` · Desktop & Mobile)
 
-| Desktop QA Console (`1440×900` · Dark Mode) | Mobile PWA (`390×844` · Dark Mode) |
+| Desktop QA Console (`1920×1080` · Dark Mode) | Mobile PWA (`390×844` · Dark Mode) |
 |---|---|
 | ![VisionInspect AI Desktop Console](docs/screenshots/desktop_dark.png) | <img src="docs/screenshots/mobile_dark.png" alt="VisionInspect AI Mobile PWA" width="280" /> |
 
