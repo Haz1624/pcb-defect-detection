@@ -9,8 +9,8 @@
 [![ONNX Runtime](https://img.shields.io/badge/ONNX%20Runtime-CUDA%20%7C%20CPU%20%7C%20WASM-005CED)](src/vision_inspect/inference/engine.py)
 [![Docker](https://img.shields.io/badge/Docker-Production%20Ready-2496ED?logo=docker&logoColor=white)](Dockerfile)
 
-> **Live Production Edge-AI App (\$0/mo on Cloudflare Workers):** **[https://vision-inspect-ai.haz1624.workers.dev/](https://vision-inspect-ai.haz1624.workers.dev/)**  
-> Runs your real quantized **`YOLO26s INT8` (9.51 MB)** ONNX model directly in-browser via **ONNX Runtime Web (WASM)** — open **Camera** (Capture & Inspect or Live Scan), click **Run 30-board batch**, or upload any PCB photo to test live QA inspection, Light/Dark mode, Pareto defect analytics, and CSV audit export.
+> **Live Production Edge-AI App ($0/mo on Cloudflare Workers):** **[https://vision-inspect-ai.haz1624.workers.dev/](https://vision-inspect-ai.haz1624.workers.dev/)**  
+> Runs your real quantized **`YOLO26s v5.0 INT8` (9.51 MB · 92.3% mAP@50)** ONNX model directly in-browser via **ONNX Runtime Web (WASM)** — open **Camera** (Capture & Inspect or ~2 FPS Live Scan), click **Run 30-board batch**, or upload any PCB photo to test live QA inspection, Light/Dark mode, Pareto defect analytics, and CSV audit export.
 
 **VisionInspect AI** is a full-lifecycle computer vision, systems optimization, and MLOps platform built for **automated industrial PCB quality inspection**. It demonstrates end-to-end AI engineering across **Model Development**, **Hardware-Aware Optimization & Dual Deployment (Cloudflare Edge + Docker/FastAPI)**, and **Engineering Project Management**.
 
@@ -20,9 +20,9 @@
 
 ```mermaid
 flowchart LR
-    subgraph Dev["1. Data & Model Development"]
-        DATA["5,209 Real PCB Photos<br/>(14,101 Defects · 9 Classes)"] --> TRAIN["PyTorch / YOLO26s Trainer<br/>(RTX 3050 Ti · AMP FP16)"]
-        TRAIN --> MLFLOW["MLflow SQLite Tracking<br/>(Metrics, Params, Weights)"]
+    subgraph Dev["1. Data-Centric & Model Development"]
+        DATA["3-Dataset Clean PCB Corpus<br/>(4,957 Train · 9 Classes · Dark-Filtered)"] --> TRAIN["PyTorch / YOLO26s v5.0 Trainer<br/>(RTX 3050 Ti / Colab / Kaggle · AMP FP16)"]
+        TRAIN --> MLFLOW["MLflow SQLite + Promotion Gate<br/>(v5.0 92.3% Promoted · v6.0 800px Audited)"]
         TRAIN --> PT["best.pt (19.4 MB)"]
     end
 
@@ -37,7 +37,7 @@ flowchart LR
     subgraph Prod["3. Dual Production Deployment"]
         INT8 --> CF["Cloudflare Workers + Static Assets<br/>(ONNX Runtime Web WASM · $0/mo)"]
         INT8 --> API["FastAPI + Docker Container<br/>(Pure ONNX Runtime + Prometheus)"]
-        CF --> UI["Industrial QA Analytics Console<br/>(Yield KPIs, Pareto, Batch Sim, CSV)"]
+        CF --> UI["Responsive Mobile & Desktop QA Console<br/>(Live Camera, Dark Mode, 30-Board Batch, CSV)"]
         API --> UI
     end
 ```
@@ -46,14 +46,14 @@ flowchart LR
 
 ## Key Engineering Highlights
 
-- **Real-World Model Development & Iteration:** Trained and systematically compared `YOLO11n` (2.6M) vs. **`YOLO26s` (9.5M)** on **5,209 real PCB photographs (14,101 labeled defects)** across **9 industrial solder & assembly classes** (`insufficient_solder`, `excess_solder`, `solder_bridge`, `solder_void`, `missing_component`, `shifted_component`, `burn`, `physical_damage`, `oxidation`), tuned for 4 GB VRAM GPUs (`AMP FP16`, `1.98 GB` peak VRAM) with **MLflow SQLite** experiment tracking.
+- **Data-Centric Model Development & MLOps Promotion Gating:** Iterated from `YOLO11n` (`v2.0` 50.2% → `v3.0` 71.1%) to **`YOLO26s v5.0` (92.3% mAP@50, 91.4% Precision, 85.9% Recall)** across **9 industrial solder & assembly classes** (`insufficient_solder`, `excess_solder`, `solder_bridge`, `solder_void`, `missing_component`, `shifted_component`, `burn`, `physical_damage`, `oxidation`). Stripped **1,302 pitch-black empty fixture frames**, merged 3 verified populated-PCB datasets (`ParsaVictor` + `keremberke` + `KeenForgeAI/PCB_AoI_KubeEdge-corrected`), applied leak-free train-only minority oversampling, and enforced an apples-to-apples promotion gate (auditing and holding back an `800×800` `v6.0` experiment after `5×` burn oversampling caused overfitting and 1.5× latency overhead).
 - **Systems Optimization (Computer Engineering Focus):** Verified ONNX graph export (`opset 17`), **Dynamic INT8 quantization (-73.9% model size: `36.4 MB -> 9.51 MB`)** preserving <= 0.02 confidence fidelity on unseen boards, plus automated p50/p95/p99 latency and throughput benchmarking across PyTorch CUDA, PyTorch CPU, ONNX FP32, and ONNX INT8.
 - **Dual Production Deployment (Edge + Server):**
-  - **Cloudflare Workers Edge-AI (`cloudflare-app/`):** Serves `yolo26s_int8.onnx` (9.51 MB) and metadata APIs (`/api/health`, `/api/model/info`, `/api/real-samples`) from Cloudflare's global edge with structured logging & tracing enabled, executing real YOLO26s inference in-browser via **ONNX Runtime Web (WASM)** at **\$0/month**.
+  - **Cloudflare Workers Edge-AI (`cloudflare-app/`):** Serves `yolo26s_int8.onnx` (9.51 MB) and metadata APIs (`/api/health`, `/api/model/info`, `/api/real-samples`) from Cloudflare's global edge with structured logging & tracing enabled, executing real YOLO26s inference in-browser via **ONNX Runtime Web (WASM)** at **$0/month**.
   - **Containerized FastAPI Backend (`src/vision_inspect/`):** Zero-PyTorch `onnxruntime` + NumPy + OpenCV inference server (`Dockerfile`, `docker-compose.yml`), aspect-ratio-preserving letterbox preprocessing, vectorized class-aware NMS, deterministic QA PASS/FAIL gating, and Prometheus `/metrics`.
-- **Industrial QA Analytics Console:** Responsive mobile & desktop SaaS dashboard with **Light & Dark mode**, **Live Camera Inspection** (**Capture & Inspect**, throttled **Live Scan** overlay, and front/rear camera switching), real-time **First-Pass Yield KPIs**, **Defect Pareto Breakdown Chart**, **30 bright unseen real PCB test photos** (22 defective across 6 defect classes + 8 clean PASS boards) with **One-Click 30-Board Batch Simulation**, **Pipeline Latency Breakdown Bar** (`Preprocess | Inference | NMS`), **Inspection Audit History with CSV Export**, **View Raw / Annotated Toggle**, and **Live Debounced Confidence & NMS IoU Sliders**.
+- **Industrial QA Analytics Console:** Responsive mobile (`320px`–`390px`, `44px` touch targets) & desktop SaaS dashboard with **Light & Dark mode**, **Live Camera Inspection** (**Capture & Inspect**, throttled ~2 FPS **Live Scan** overlay, and front/rear camera switching), real-time **First-Pass Yield KPIs**, **Defect Pareto Breakdown Chart**, **30 bright visually verified unseen real PCB test photos** (22 defective across 6 defect classes + 8 clean PASS boards) with **One-Click 30-Board Batch Simulation**, **Pipeline Latency Breakdown Bar** (`Preprocess | Inference | NMS`), **Inspection Audit History with CSV Export**, **View Raw / Annotated Toggle**, and **Live Debounced Confidence & NMS IoU Sliders**.
 - **CI/CD & Project Management Governance ([`docs/`](docs/)):**
-  - Automated GitHub Actions CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): `ruff` linting, 11-test `pytest` suite, and Docker image build validation.
+  - Automated GitHub Actions CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): `ruff` linting, 14-test `pytest` suite (API, inference engine, synthetic generator, and `v5.0` dataset cleaner/remapper), and Docker image build validation.
   - Complete engineering lifecycle documentation:
     - [Project Charter, KPIs & Risk Register](docs/PROJECT_CHARTER.md)
     - [System Architecture & Latency Budget](docs/ARCHITECTURE.md)
@@ -63,17 +63,20 @@ flowchart LR
 
 ---
 
-## Verified Model Iteration & Hardware Benchmarks (5,209 Real PCBs · RTX 3050 Ti)
+## Verified Model Iteration & Hardware Benchmarks (RTX 3050 Ti)
 
-Evaluated on **687 unseen real validation boards (734 labeled defects)** from [`ParsaVictor/pcb-solder-defect-detection`](https://huggingface.co/datasets/ParsaVictor/pcb-solder-defect-detection):
+Evaluated apples-to-apples on **687 unseen real validation boards (734 labeled defects)** from [`ParsaVictor/pcb-solder-defect-detection`](https://huggingface.co/datasets/ParsaVictor/pcb-solder-defect-detection):
 
-### Model Progression (`v2.0` → `v3.0` → `v4.0` → `v5.0 Production`)
-| Release | Model | Dataset | Peak VRAM | Precision | Recall | **mAP@50** | mAP@50-95 | CUDA FPS |
-|---|---|---|---:|---:|---:|---:|---:|---:|
-| `v2.0` | `YOLO11n` (2.6M) | 189 real PCBs | 1.55 GB | 79.1% | 48.4% | 50.2% | 38.0% | 92.0 FPS |
-| `v3.0` | `YOLO11n` (2.6M) | 5,209 real PCBs | 1.58 GB | 68.2% | 71.0% | 71.1% | 43.3% | 80.0 FPS |
-| `v4.0` | `YOLO26s` (9.5M) | 5,209 real PCBs (raw) | 1.98 GB | 74.8% | 78.5% | 81.2% | 48.2% | 79.6 FPS |
-| **`v5.0`** | **`YOLO26s` (9.5M)** | **3-dataset clean + balanced (`4,957` train)** | **1.96 GB** | **91.4%** | **85.9%** | **92.3% (+11.1%)** | **58.9%** | **79.6 FPS** (`13.3 ms` p95) |
+### Model Progression (`v2.0` → `v3.0` → `v4.0` → `v5.0 Production` · `v6.0` Audited)
+| Release | Model | Dataset & Resolution | Peak VRAM | Precision | Recall | **mAP@50** | mAP@50-95 | Status |
+|---|---|---|---:|---:|---:|---:|---:|---|
+| `v2.0` | `YOLO11n` (2.6M) | 189 real PCBs · `640px` | 1.55 GB | 79.1% | 48.4% | 50.2% | 38.0% | Baseline |
+| `v3.0` | `YOLO11n` (2.6M) | 5,209 real PCBs · `640px` | 1.58 GB | 68.2% | 71.0% | 71.1% | 43.3% | Superseded |
+| `v4.0` | `YOLO26s` (9.5M) | 5,209 real PCBs (raw) · `640px` | 1.98 GB | 74.8% | 78.5% | 81.2% | 48.2% | Superseded |
+| **`v5.0`** | **`YOLO26s` (9.5M)** | **3-dataset clean + balanced (`4,957` train) · `640px`** | **1.96 GB** | **91.4%** | **85.9%** | **92.3% (+11.1%)** | **58.9%** | **Live Production** |
+| `v6.0` | `YOLO26s` (9.5M) | 3-dataset `burn`×5/`ox`×3 · `800px` | 2.07 GB | 90.0% | 85.4% | 89.8% | **59.3%** | Held back *(promotion gate)* |
+
+> **MLOps Promotion Gate Note (`v6.0` vs `v5.0`):** Higher `800×800` resolution tightened boxes (`mAP@50-95` `58.9% -> 59.3%`, `solder_bridge` `93.7%`, `shifted_component` `100.0%`), but `5×` burn oversampling caused overfitting on small classes (`physical_damage` `-19.1%`, `burn` `-3.0%`) at `1.5×` inference latency (`14.6 ms` vs `9.6 ms`). Per our promotion gate, **`v5.0` remains live in production** and the full `v6.0` audit is archived in [`artifacts/models/v6_training_report.json`](artifacts/models/v6_training_report.json).
 
 **`YOLO26s v5.0` Per-Class Validation Highlights (687-board benchmark):**
 - `shifted_component`: **99.7% mAP@50** (100% Precision, 96.5% Recall)
@@ -118,11 +121,11 @@ pip install -e ".[train,gpu,dev]"
 
 ### 3. Local Reproducible Training, Export & Benchmark Pipeline
 ```powershell
-# 1. Download & prepare the 5,209-image real PCB dataset from Hugging Face
-python -m vision_inspect.data.prepare_large_solder_dataset
+# 1. Build the cleaned & merged v5.0 real PCB dataset (strips dark fixture frames + balances rare classes)
+python -m vision_inspect.data.prepare_v5_colab_dataset --output-dir data/pcb_v5_merged --cache-dir data
 
-# 2. Train YOLO26s on CUDA GPU with MLflow SQLite tracking (4 GB VRAM safe)
-python -m vision_inspect.training.train --model yolo26s.pt --data data/pcb_solder_large/final_solder/data.yaml --epochs 30 --batch 6
+# 2. Train YOLO26s v5.0 on CUDA GPU with MLflow SQLite tracking (4 GB VRAM safe)
+python -m vision_inspect.training.train --model yolo26s.pt --data data/pcb_v5_merged/data.yaml --epochs 50 --batch 6
 
 # 3. Export verified ONNX FP32 & Dynamic INT8 models
 python -m vision_inspect.optimization.export_onnx
@@ -171,15 +174,15 @@ pcb-defect-detection/
 ├── configs/                  # Training & serving YAML configurations
 ├── docs/                     # Project Charter, Architecture, Sprint Roadmap, Model Card, UAT
 ├── monitoring/               # Prometheus scrape configuration
-├── notebooks/                # One-click Google Colab GPU training & INT8 export notebook
+├── notebooks/                # Google Colab & Kaggle T4x2 GPU training + INT8 export notebooks
 ├── scripts/                  # One-command pipeline automation scripts
 ├── src/vision_inspect/
-│   ├── data/                 # Real HF dataset loaders (5k & 189) + synthetic PCB generator
+│   ├── data/                 # v5.0 multi-dataset cleaner/merger + HF loaders + synthetic generator
 │   ├── training/             # PyTorch / Ultralytics YOLO trainer + MLflow SQLite tracking
 │   ├── optimization/         # Verified ONNX FP32/INT8 exporter + hardware benchmark suite
 │   ├── inference/            # Pure ONNX Runtime engine (letterbox, NMS, QA gate) + visualizer
 │   └── api/                  # FastAPI server, Prometheus metrics, and QA Web Dashboard
-├── tests/                    # Unit & FastAPI integration test suite (11 pytest tests)
+├── tests/                    # Unit & FastAPI integration test suite (14 pytest tests)
 ├── Dockerfile                # Lean zero-PyTorch ONNX production container
 ├── docker-compose.yml        # FastAPI + Prometheus observability stack
 └── .github/workflows/ci.yml  # Automated CI (ruff, pytest, Docker build validation)
