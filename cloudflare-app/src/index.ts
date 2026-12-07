@@ -8,7 +8,7 @@ const MODEL_METADATA = {
 	input_size: 640,
 	conf_threshold: 0.3,
 	iou_threshold: 0.45,
-	runtime: "Cloudflare Workers + ONNX Runtime Web (WASM SIMD)",
+	runtime: "Cloudflare Workers + ONNX Runtime Web (WebGPU / WASM Offline PWA)",
 	dataset: {
 		source: "v5.0-merged: ParsaVictor (cleaned) + keremberke + KubeEdge AOI",
 		total_images: 5621,

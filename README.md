@@ -9,10 +9,18 @@
 [![ONNX Runtime](https://img.shields.io/badge/ONNX%20Runtime-CUDA%20%7C%20CPU%20%7C%20WASM-005CED)](src/vision_inspect/inference/engine.py)
 [![Docker](https://img.shields.io/badge/Docker-Production%20Ready-2496ED?logo=docker&logoColor=white)](Dockerfile)
 
-> **Live Production Edge-AI App ($0/mo on Cloudflare Workers):** **[https://vision-inspect-ai.haz1624.workers.dev/](https://vision-inspect-ai.haz1624.workers.dev/)**  
-> Runs your real quantized **`YOLO26s v5.0 INT8` (9.51 MB · 92.3% mAP@50)** ONNX model directly in-browser via **ONNX Runtime Web (WASM)** — open **Camera** (Capture & Inspect or ~2 FPS Live Scan), click **Run 30-board batch**, or upload any PCB photo to test live QA inspection, Light/Dark mode, Pareto defect analytics, and CSV audit export.
+> **Live Production Edge-AI PWA ($0/mo on Cloudflare Workers):** **[https://vision-inspect-ai.haz1624.workers.dev/](https://vision-inspect-ai.haz1624.workers.dev/)**  
+> Installable offline-capable PWA running your quantized **`YOLO26s v5.0 INT8` (9.51 MB · 92.3% mAP@50)** ONNX model directly in-browser via **ONNX Runtime Web (latency-gated WebGPU → WASM)** — open **Camera** (Capture & Inspect or ~2 FPS Live Scan), click **Run 30-board batch**, or upload any PCB photo to test live QA inspection, Light/Dark mode, Pareto defect analytics, and CSV audit export.
 
-**VisionInspect AI** is a full-lifecycle computer vision, systems optimization, and MLOps platform built for **automated industrial PCB quality inspection**. It demonstrates end-to-end AI engineering across **Model Development**, **Hardware-Aware Optimization & Dual Deployment (Cloudflare Edge + Docker/FastAPI)**, and **Engineering Project Management**.
+**VisionInspect AI** is a full-lifecycle computer vision, systems optimization, and MLOps platform built for **automated industrial PCB quality inspection**. It demonstrates end-to-end AI engineering across **Model Development**, **Hardware-Aware Optimization & Dual Deployment (Cloudflare Edge PWA + Docker/FastAPI)**, and **Engineering Project Management**.
+
+---
+
+## Live Console Preview (`v5.0` · Desktop & Mobile)
+
+| Desktop QA Console (`1440×900` · Dark Mode) | Mobile PWA (`390×844` · Dark Mode) |
+|---|---|
+| ![VisionInspect AI Desktop Console](docs/screenshots/desktop_dark.png) | <img src="docs/screenshots/mobile_dark.png" alt="VisionInspect AI Mobile PWA" width="280" /> |
 
 ---
 
@@ -49,7 +57,7 @@ flowchart LR
 - **Data-Centric Model Development & MLOps Promotion Gating:** Iterated from `YOLO11n` (`v2.0` 50.2% → `v3.0` 71.1%) to **`YOLO26s v5.0` (92.3% mAP@50, 91.4% Precision, 85.9% Recall)** across **9 industrial solder & assembly classes** (`insufficient_solder`, `excess_solder`, `solder_bridge`, `solder_void`, `missing_component`, `shifted_component`, `burn`, `physical_damage`, `oxidation`). Stripped **1,302 pitch-black empty fixture frames**, merged 3 verified populated-PCB datasets (`ParsaVictor` + `keremberke` + `KeenForgeAI/PCB_AoI_KubeEdge-corrected`), applied leak-free train-only minority oversampling, and enforced an apples-to-apples promotion gate (auditing and holding back an `800×800` `v6.0` experiment after `5×` burn oversampling caused overfitting and 1.5× latency overhead).
 - **Systems Optimization (Computer Engineering Focus):** Verified ONNX graph export (`opset 17`), **Dynamic INT8 quantization (-73.9% model size: `36.4 MB -> 9.51 MB`)** preserving <= 0.02 confidence fidelity on unseen boards, plus automated p50/p95/p99 latency and throughput benchmarking across PyTorch CUDA, PyTorch CPU, ONNX FP32, and ONNX INT8.
 - **Dual Production Deployment (Edge + Server):**
-  - **Cloudflare Workers Edge-AI (`cloudflare-app/`):** Serves `yolo26s_int8.onnx` (9.51 MB) and metadata APIs (`/api/health`, `/api/model/info`, `/api/real-samples`) from Cloudflare's global edge with structured logging & tracing enabled, executing real YOLO26s inference in-browser via **ONNX Runtime Web (WASM)** at **$0/month**.
+  - **Cloudflare Workers Edge-AI PWA (`cloudflare-app/`):** Installable offline-capable PWA (`manifest.webmanifest` + Service Worker caching `yolo26s_int8.onnx` and sample boards) with latency-gated **WebGPU → WASM** runtime selection and structured Workers logging & tracing at **$0/month**.
   - **Containerized FastAPI Backend (`src/vision_inspect/`):** Zero-PyTorch `onnxruntime` + NumPy + OpenCV inference server (`Dockerfile`, `docker-compose.yml`), aspect-ratio-preserving letterbox preprocessing, vectorized class-aware NMS, deterministic QA PASS/FAIL gating, and Prometheus `/metrics`.
 - **Industrial QA Analytics Console:** Responsive mobile (`320px`–`390px`, `44px` touch targets) & desktop SaaS dashboard with **Light & Dark mode**, **Live Camera Inspection** (**Capture & Inspect**, throttled ~2 FPS **Live Scan** overlay, and front/rear camera switching), real-time **First-Pass Yield KPIs**, **Defect Pareto Breakdown Chart**, **30 bright visually verified unseen real PCB test photos** (22 defective across 6 defect classes + 8 clean PASS boards) with **One-Click 30-Board Batch Simulation**, **Pipeline Latency Breakdown Bar** (`Preprocess | Inference | NMS`), **Inspection Audit History with CSV Export**, **View Raw / Annotated Toggle**, and **Live Debounced Confidence & NMS IoU Sliders**.
 - **CI/CD & Project Management Governance ([`docs/`](docs/)):**

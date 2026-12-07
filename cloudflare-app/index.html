@@ -3,12 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="description" content="VisionInspect AI industrial PCB defect inspection console running YOLO26s INT8 ONNX inference on Cloudflare Edge." />
+  <meta name="description" content="VisionInspect AI industrial PCB defect inspection console running YOLO26s v5.0 INT8 ONNX inference on Cloudflare Edge." />
+  <meta name="theme-color" content="#0f62fe" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="VisionInspect" />
   <title>VisionInspect AI — PCB Quality Inspection</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.webgpu.min.js"></script>
   <style>
     :root {
       color-scheme: light;
@@ -1109,12 +1116,15 @@
         </div>
         <div class="sys-row">
           <span>Model</span>
-          <span class="sys-val">YOLO26s INT8</span>
+          <span class="sys-val">YOLO26s v5.0 INT8</span>
         </div>
         <div class="sys-row">
           <span>Artifact</span>
           <span class="sys-val">9.51 MB ONNX</span>
         </div>
+        <button class="btn btn-secondary btn-sm" id="installPwaBtn" style="display:none; width:100%; margin: 4px 0 10px;">
+          Install app
+        </button>
         <div class="sidebar-links">
           <a href="/api/health" target="_blank" rel="noopener">Health API</a>
           <a href="/api/model/info" target="_blank" rel="noopener">Model JSON</a>
@@ -1283,7 +1293,7 @@
                       <strong id="preMs">-- ms</strong>
                     </div>
                     <div>
-                      <span class="swatch" style="background: var(--accent)"></span>ONNX WASM
+                      <span class="swatch" style="background: var(--accent)"></span><span id="inferEngineLabel">ONNX Web</span>
                       <strong id="inferMs">-- ms</strong>
                     </div>
                     <div>
@@ -1730,28 +1740,113 @@
       if (e.key === "Escape" && sidebar.classList.contains("open")) closeDrawer();
     });
 
-    /* ONNX Runtime Web initialization */
+    /* ONNX Runtime Web initialization (WebGPU -> WASM auto-acceleration with warmup check) */
+    let activeRuntimeLabel = "ONNX WASM";
+
     async function initOnnxEngine() {
       const dot = document.getElementById("runtimeDot");
+      const engineModeEl = document.getElementById("engineMode");
+      const inferLabelEl = document.getElementById("inferEngineLabel");
       try {
         ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
         ort.env.wasm.numThreads = 1;
-        ortSession = await ort.InferenceSession.create("/models/yolo26s_int8.onnx", {
-          executionProviders: ["wasm"]
-        });
+
+        let loadedSession = null;
+        let usedWebGpu = false;
+
+        if (typeof navigator !== "undefined" && navigator.gpu) {
+          try {
+            const adapter = await navigator.gpu.requestAdapter();
+            if (adapter) {
+              const gpuSession = await ort.InferenceSession.create("/models/yolo26s_int8.onnx", {
+                executionProviders: ["webgpu", "wasm"]
+              });
+              // Warmup & benchmark: only keep WebGPU if it executes natively (< 350 ms)
+              // without Dynamic INT8 CPU<->GPU copy fallback ping-pong
+              const dummy = new ort.Tensor(
+                "float32",
+                new Float32Array(1 * 3 * IMG_SIZE * IMG_SIZE),
+                [1, 3, IMG_SIZE, IMG_SIZE]
+              );
+              const feeds = {};
+              feeds[gpuSession.inputNames[0]] = dummy;
+              await gpuSession.run(feeds);
+              const tStart = performance.now();
+              const outMap = await gpuSession.run(feeds);
+              const gpuMs = performance.now() - tStart;
+              const outTensor = outMap[gpuSession.outputNames[0]];
+              if (
+                gpuMs < 350 &&
+                outTensor &&
+                outTensor.data &&
+                outTensor.data.length > 0 &&
+                Number.isFinite(outTensor.data[0])
+              ) {
+                loadedSession = gpuSession;
+                usedWebGpu = true;
+              } else {
+                console.info(`WebGPU INT8 fallback took ${gpuMs.toFixed(0)}ms; selecting faster ONNX WASM.`);
+              }
+            }
+          } catch (gpuErr) {
+            console.info("WebGPU unavailable or unsupported for INT8 op; falling back to WASM:", gpuErr);
+          }
+        }
+
+        if (!loadedSession) {
+          loadedSession = await ort.InferenceSession.create("/models/yolo26s_int8.onnx", {
+            executionProviders: ["wasm"]
+          });
+        }
+
+        ortSession = loadedSession;
+        activeRuntimeLabel = usedWebGpu ? "ONNX WebGPU" : "ONNX WASM";
         dot.classList.add("ready");
-        document.getElementById("engineMode").textContent = "ONNX WASM";
+        engineModeEl.textContent = activeRuntimeLabel;
+        if (inferLabelEl) inferLabelEl.textContent = activeRuntimeLabel;
+        document.getElementById("kpiFps").textContent = activeRuntimeLabel;
         realSampleBtn.disabled = false;
         cameraBtn.disabled = false;
         batchSimBtn.disabled = false;
         placeholderMsg.innerHTML =
-          'Model loaded. Click <strong>Test sample (1/30)</strong>, open <strong>Camera</strong>, run the 30-board batch, or upload a PCB photo.';
+          `Model loaded (${activeRuntimeLabel}). Click <strong>Test sample (1/30)</strong>, open <strong>Camera</strong>, run the 30-board batch, or upload a PCB photo.`;
       } catch (err) {
         console.error(err);
         dot.classList.add("error");
-        document.getElementById("engineMode").textContent = "Load error";
+        engineModeEl.textContent = "Load error";
         placeholderMsg.textContent = "Failed to initialize ONNX Runtime Web: " + err.message;
       }
+    }
+
+    /* Offline-Capable PWA Service Worker & Install Prompt */
+    let deferredInstallPrompt = null;
+    const installPwaBtn = document.getElementById("installPwaBtn");
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (installPwaBtn) installPwaBtn.style.display = "inline-flex";
+    });
+
+    if (installPwaBtn) {
+      installPwaBtn.addEventListener("click", async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        installPwaBtn.style.display = "none";
+      });
+    }
+
+    window.addEventListener("appinstalled", () => {
+      deferredInstallPrompt = null;
+      if (installPwaBtn) installPwaBtn.style.display = "none";
+    });
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js").catch(() => {});
+      });
     }
 
     function preprocessLetterbox(img) {
