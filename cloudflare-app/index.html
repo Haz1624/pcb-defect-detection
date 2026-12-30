@@ -1,2331 +1,324 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="description" content="VisionInspect AI industrial PCB defect inspection console running YOLO26s v5.0 INT8 ONNX inference on Cloudflare Edge." />
-  <meta name="theme-color" content="#0f62fe" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="VisionInspect" />
-  <title>VisionInspect AI — PCB Quality Inspection</title>
-  <link rel="manifest" href="/manifest.webmanifest" />
-  <link rel="icon" type="image/png" href="/icons/icon-192.png" />
-  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.webgpu.min.js"></script>
-  <style>
-    :root {
-      color-scheme: light;
-      --bg: #f8fafc;
-      --surface: #ffffff;
-      --surface-subtle: #f1f5f9;
-      --surface-hover: #f8fafc;
-      --ink: #0f172a;
-      --ink-secondary: #334155;
-      --muted: #475569;
-      --border: #e2e8f0;
-      --border-strong: #cbd5e1;
-
-      /* Single primary accent (precision engineering blue) */
-      --accent: #0f62fe;
-      --accent-hover: #0353e9;
-      --accent-tint: #edf5ff;
-
-      /* Semantic QA status */
-      --pass: #15803d;
-      --pass-bg: #f0fdf4;
-      --pass-border: #86efac;
-      --fail: #b91c1c;
-      --fail-bg: #fef2f2;
-      --fail-border: #fca5a5;
-      --warn: #b45309;
-      --warn-bg: #fffbeb;
-      --seg-pre: #64748b;
-      --seg-post: #334155;
-
-      --r-card: 10px;
-      --r-control: 6px;
-      --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
-      --sidebar-w: 232px;
-      --topbar-h: 52px;
-
-      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-    }
-
-    html[data-theme="dark"] {
-      color-scheme: dark;
-      --bg: #0b0f14;
-      --surface: #11161d;
-      --surface-subtle: #19212c;
-      --surface-hover: #151c25;
-      --ink: #f1f5f9;
-      --ink-secondary: #d8e1ec;
-      --muted: #a8b6c8;
-      --border: #232d3b;
-      --border-strong: #334155;
-      --accent: #3b82f6;
-      --accent-hover: #2563eb;
-      --accent-tint: rgba(59, 130, 246, 0.16);
-      --pass: #4ade80;
-      --pass-bg: rgba(34, 197, 94, 0.14);
-      --pass-border: rgba(74, 222, 128, 0.42);
-      --fail: #f87171;
-      --fail-bg: rgba(239, 68, 68, 0.14);
-      --fail-border: rgba(248, 113, 113, 0.42);
-      --seg-pre: #94a3b8;
-      --seg-post: #d8e1ec;
-      --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
-    }
-
-    .icon-btn {
-      width: 36px;
-      height: 36px;
-      padding: 0;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    *, *::before, *::after { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; overflow-x: clip; }
-    body {
-      font-family: var(--font-sans);
-      background: var(--bg);
-      color: var(--ink);
-      font-size: 14px;
-      line-height: 1.45;
-      -webkit-font-smoothing: antialiased;
-      min-height: 100vh;
-    }
-
-    .mono-artifact {
-      font-family: var(--font-mono);
-    }
-
-    .skip-link {
-      position: absolute;
-      left: -9999px;
-      top: 8px;
-      z-index: 100;
-      background: var(--ink);
-      color: #ffffff;
-      padding: 8px 14px;
-      border-radius: var(--r-control);
-      font-weight: 500;
-      text-decoration: none;
-    }
-    .skip-link:focus { left: 12px; }
-
-    :focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
-
-    /* Skeleton placeholder bars */
-    .skeleton-bar {
-      display: inline-block;
-      width: 64px;
-      height: 0.9em;
-      border-radius: 4px;
-      vertical-align: middle;
-      background: var(--surface-subtle);
-      border: 1px solid var(--border);
-      animation: skeletonPulse 1.6s ease-in-out infinite;
-    }
-    .skeleton-bar-lg {
-      width: 74px;
-      height: 20px;
-    }
-    .skeleton-bar-sm {
-      width: 48px;
-      height: 12px;
-    }
-    @keyframes skeletonPulse {
-      0%, 100% { opacity: 0.42; }
-      50% { opacity: 0.88; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .skeleton-bar { animation: none; opacity: 0.7; }
-    }
-
-    /* App Shell */
-    .shell {
-      display: flex;
-      min-height: 100vh;
-    }
-
-    /* Sidebar */
-    .sidebar {
-      width: var(--sidebar-w);
-      flex-shrink: 0;
-      background: var(--surface);
-      border-right: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      position: fixed;
-      inset: 0 auto 0 0;
-      z-index: 40;
-      transition: transform 0.2s ease;
-    }
-    .sidebar-brand {
-      height: var(--topbar-h);
-      padding: 0 18px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .brand-mark {
-      width: 28px;
-      height: 28px;
-      border-radius: var(--r-control);
-      background: var(--accent);
-      color: #ffffff;
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
-    }
-    html[data-theme="dark"] .brand-mark {
-      background: #2563eb;
-    }
-    .brand-title {
-      font-size: 14.5px;
-      font-weight: 600;
-      letter-spacing: -0.01em;
-      color: var(--ink);
-      line-height: 1.2;
-    }
-    .brand-sub {
-      font-size: 11.5px;
-      color: var(--muted);
-    }
-    .drawer-close-btn {
-      display: none;
-      margin-left: auto;
-      width: 44px;
-      height: 44px;
-      border: 1px solid var(--border);
-      border-radius: var(--r-control);
-      background: var(--surface);
-      color: var(--ink);
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-    .drawer-close-btn:hover { background: var(--surface-subtle); }
-
-    .sidebar-nav {
-      padding: 14px 12px;
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-    .nav-group-label {
-      font-size: 11.5px;
-      font-weight: 500;
-      color: var(--muted);
-      padding: 6px 10px 4px;
-    }
-    .nav-item {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      width: 100%;
-      min-height: 38px;
-      padding: 8px 10px;
-      border: 0;
-      border-radius: var(--r-control);
-      background: transparent;
-      color: var(--ink-secondary);
-      font-family: inherit;
-      font-size: 13.5px;
-      font-weight: 500;
-      text-align: left;
-      text-decoration: none;
-      cursor: pointer;
-      transition: background 0.14s ease, color 0.14s ease;
-    }
-    .nav-item:hover {
-      background: var(--surface-subtle);
-      color: var(--ink);
-    }
-    .nav-item[aria-current="page"] {
-      background: var(--accent-tint);
-      color: var(--accent);
-    }
-    .nav-item svg {
-      width: 17px;
-      height: 17px;
-      flex-shrink: 0;
-      stroke-width: 1.8;
-    }
-
-    .sidebar-footer {
-      padding: 12px 16px;
-      border-top: 1px solid var(--border);
-      font-size: 12px;
-      color: var(--muted);
-    }
-    .sys-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 6px;
-      gap: 8px;
-    }
-    .sys-row:last-of-type { margin-bottom: 10px; }
-    .sys-val {
-      color: var(--ink);
-      font-weight: 500;
-      font-size: 11.5px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .sys-val-mono {
-      font-family: var(--font-mono);
-    }
-    .status-dot {
-      display: inline-block;
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--muted);
-      margin-right: 6px;
-    }
-    .status-dot.ready { background: var(--pass); }
-    .status-dot.error { background: var(--fail); }
-
-    .sidebar-links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      padding-top: 8px;
-      border-top: 1px solid var(--border);
-    }
-    .sidebar-links a {
-      color: var(--muted);
-      text-decoration: none;
-      font-size: 12px;
-      font-weight: 500;
-    }
-    .sidebar-links a:hover { color: var(--accent); text-decoration: underline; }
-
-    .backdrop {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.42);
-      z-index: 35;
-    }
-    .backdrop.open { display: block; }
-    .sheet-backdrop {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.5);
-      z-index: 50;
-    }
-    .sheet-backdrop.open { display: block; }
-
-    /* Main Column */
-    .main-col {
-      margin-left: var(--sidebar-w);
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-    }
-
-    /* Top Bar */
-    .topbar {
-      height: var(--topbar-h);
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      padding: 0 24px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      position: sticky;
-      top: 0;
-      z-index: 20;
-    }
-    .topbar-left {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      min-width: 0;
-    }
-    .menu-btn {
-      display: none;
-      width: 40px;
-      height: 40px;
-      border: 1px solid var(--border);
-      border-radius: var(--r-control);
-      background: var(--surface);
-      color: var(--ink);
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-    }
-    .page-heading {
-      font-size: 15.5px;
-      font-weight: 600;
-      letter-spacing: -0.01em;
-      color: var(--ink);
-      margin: 0;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .page-meta {
-      font-size: 12.5px;
-      color: var(--muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .topbar-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-shrink: 0;
-    }
-    .topbar-cta-group {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    /* Buttons: One strict primary + secondary pair */
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-      min-height: 36px;
-      padding: 0 13px;
-      border-radius: var(--r-control);
-      font-family: inherit;
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
-      border: 1px solid transparent;
-      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.08s ease;
-      white-space: nowrap;
-      text-decoration: none;
-    }
-    .btn:active:not(:disabled) { transform: translateY(1px); }
-    .btn:disabled { opacity: 0.48; cursor: not-allowed; }
-    .btn svg { width: 15px; height: 15px; stroke-width: 1.9; flex-shrink: 0; }
-
-    .btn-primary {
-      background: var(--accent);
-      color: #ffffff;
-      border-color: var(--accent);
-    }
-    .btn-primary:hover:not(:disabled) {
-      background: var(--accent-hover);
-      border-color: var(--accent-hover);
-    }
-    html[data-theme="dark"] .btn-primary {
-      background: #2563eb;
-      border-color: #2563eb;
-    }
-    html[data-theme="dark"] .btn-primary:hover:not(:disabled) {
-      background: #1d4ed8;
-      border-color: #1d4ed8;
-    }
-    .btn-secondary {
-      background: var(--surface);
-      color: var(--ink);
-      border-color: var(--border);
-    }
-    .btn-secondary:hover:not(:disabled) {
-      background: var(--surface-subtle);
-      border-color: var(--border-strong);
-    }
-    .btn-sm {
-      min-height: 30px;
-      padding: 0 10px;
-      font-size: 12.5px;
-    }
-    input[type="file"] { display: none; }
-
-    /* Content Area */
-    .content {
-      padding: 12px 24px 32px;
-      max-width: 1480px;
-      width: 100%;
-      margin: 0 auto;
-    }
-    .view-panel { display: none; }
-    .view-panel.active { display: block; }
-
-    /* KPI Row (compact for laptop 1366x768 fold budget) */
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 12px;
-      margin-bottom: 12px;
-    }
-    .kpi-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--r-card);
-      padding: 10px 14px;
-      box-shadow: var(--shadow-card);
-      min-width: 0;
-    }
-    .kpi-label {
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--muted);
-      line-height: 1.25;
-      margin-bottom: 3px;
-    }
-    .kpi-value {
-      font-size: 21px;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-      color: var(--ink);
-      font-variant-numeric: tabular-nums;
-      line-height: 1.15;
-      min-height: 24px;
-      display: flex;
-      align-items: center;
-    }
-    .kpi-sub {
-      font-size: 11.5px;
-      color: var(--muted);
-      margin-top: 3px;
-      line-height: 1.25;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    /* Main Workspace Grid */
-    .workspace-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 380px;
-      gap: 16px;
-      align-items: start;
-      margin-bottom: 16px;
-    }
-    .analytics-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-      gap: 16px;
-      align-items: start;
-    }
-
-    /* Wide screens (>= 1600px) */
-    @media (min-width: 1600px) {
-      .content {
-        max-width: 1800px;
-        padding: 16px 32px 36px;
-      }
-      .topbar {
-        padding: 0 32px;
-      }
-      .workspace-grid {
-        grid-template-columns: minmax(0, 1fr) 420px;
-        gap: 20px;
-        align-items: start;
-      }
-      .analytics-grid {
-        gap: 20px;
-      }
-    }
-
-    /* Sticky QA report card on desktop/wide screens */
-    @media (min-width: 1025px) {
-      .qa-report-card {
-        position: sticky;
-        top: calc(var(--topbar-h) + 14px);
-      }
-    }
-
-    /* Card */
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--r-card);
-      box-shadow: var(--shadow-card);
-      overflow: hidden;
-      min-width: 0;
-    }
-    .card-header {
-      padding: 10px 16px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    .card-header > div:first-child { min-width: 0; }
-    .card-title {
-      font-size: 14px;
-      font-weight: 600;
-      color: var(--ink);
-      letter-spacing: -0.01em;
-      line-height: 1.25;
-    }
-    .card-subtitle {
-      font-size: 12px;
-      color: var(--muted);
-      line-height: 1.25;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .card-body { padding: 12px 16px; }
-
-    /* Viewport header layout (desktop flattens wrapper via display: contents) */
-    .card-header-viewport {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .viewport-header-top {
-      display: contents;
-    }
-    .viewport-title-wrap {
-      order: 1;
-      margin-right: auto;
-      min-width: 0;
-    }
-    .card-header-viewport .toolbar-left {
-      order: 2;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: nowrap;
-    }
-    .viewport-header-right {
-      order: 3;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-    .settings-sheet-btn {
-      display: none;
-    }
-
-    /* Segmented toggle */
-    .seg-group {
-      display: inline-flex;
-      background: var(--surface-subtle);
-      border: 1px solid var(--border);
-      border-radius: var(--r-control);
-      padding: 2px;
-      transition: opacity 0.14s ease;
-    }
-    .seg-group.is-disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-    .seg-btn {
-      border: 0;
-      background: transparent;
-      color: var(--muted);
-      font-family: inherit;
-      font-size: 12px;
-      font-weight: 500;
-      padding: 4px 10px;
-      border-radius: 4px;
-      cursor: pointer;
-      transition: background 0.12s ease, color 0.12s ease;
-    }
-    .seg-btn.active {
-      background: var(--surface);
-      color: var(--ink);
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
-    }
-    .seg-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-
-    /* Inspection Viewport */
-    .viewport-frame {
-      width: 100%;
-      height: clamp(290px, calc(100vh - 416px), 540px);
-      aspect-ratio: auto;
-      background: #0f172a;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-      position: relative;
-      transition: border-color 0.15s ease;
-    }
-    .viewport-frame.dragover {
-      border-color: var(--accent);
-      box-shadow: inset 0 0 0 2px var(--accent);
-    }
-    .viewport-frame canvas#outputCanvas {
-      max-width: 100%;
-      max-height: 100%;
-      object-fit: contain;
-      display: none;
-    }
-    .viewport-frame video,
-    .viewport-frame #liveOverlayCanvas {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      display: none;
-    }
-    .viewport-frame #liveOverlayCanvas {
-      pointer-events: none;
-      z-index: 2;
-    }
-
-    /* Interactive Empty Drop Zone */
-    .drop-zone {
-      width: calc(100% - 28px);
-      height: calc(100% - 28px);
-      border: 1.5px dashed rgba(148, 163, 184, 0.45);
-      border-radius: 8px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 20px;
-      cursor: pointer;
-      color: #e2e8f0;
-      background: rgba(15, 23, 42, 0.45);
-      transition: border-color 0.15s ease, background 0.15s ease;
-    }
-    .drop-zone:hover,
-    .drop-zone:focus-visible,
-    .drop-zone.dragover {
-      border-color: #3b82f6;
-      background: rgba(59, 130, 246, 0.12);
-    }
-    .drop-zone-icon {
-      width: 44px;
-      height: 44px;
-      border-radius: 8px;
-      border: 1px solid rgba(148, 163, 184, 0.3);
-      background: rgba(30, 41, 59, 0.75);
-      color: #93c5fd;
-      display: grid;
-      place-items: center;
-      margin-bottom: 12px;
-    }
-    .drop-zone-title {
-      font-size: 14.5px;
-      font-weight: 600;
-      color: #f8fafc;
-      margin-bottom: 4px;
-    }
-    .drop-zone-hint {
-      font-size: 12.5px;
-      color: #a8b6c8;
-      margin-bottom: 12px;
-    }
-    .drop-zone-status {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 4px 10px;
-      border-radius: 5px;
-      border: 1px solid rgba(148, 163, 184, 0.28);
-      background: rgba(15, 23, 42, 0.78);
-      color: #cbd5e1;
-      font-size: 12px;
-      max-width: 92%;
-    }
-    .drop-zone-status.ready {
-      border-color: rgba(74, 222, 128, 0.35);
-      color: #bbf7d0;
-    }
-    .drop-zone-status.error {
-      border-color: rgba(248, 113, 113, 0.45);
-      color: #fecaca;
-    }
-    .loading-spinner {
-      width: 12px;
-      height: 12px;
-      border: 2px solid rgba(148, 163, 184, 0.35);
-      border-top-color: #60a5fa;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-      flex-shrink: 0;
-    }
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .loading-spinner { animation: none; }
-    }
-
-    /* Sample Thumbnail Strip */
-    .sample-strip-wrap {
-      margin-top: 8px;
-    }
-    .sample-strip-label {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 11.5px;
-      color: var(--muted);
-      margin-bottom: 5px;
-      line-height: 1.2;
-    }
-    .sample-strip {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      overflow-x: auto;
-      padding-bottom: 4px;
-      scrollbar-width: thin;
-      scrollbar-color: var(--border-strong) transparent;
-      -webkit-overflow-scrolling: touch;
-    }
-    .sample-strip::-webkit-scrollbar { height: 5px; }
-    .sample-strip::-webkit-scrollbar-thumb {
-      background: var(--border-strong);
-      border-radius: 999px;
-    }
-    .sample-thumb {
-      position: relative;
-      flex: 0 0 auto;
-      width: 56px;
-      height: 40px;
-      padding: 0;
-      border: 1.5px solid var(--border);
-      border-radius: 5px;
-      overflow: hidden;
-      background: #0f172a;
-      cursor: pointer;
-      transition: border-color 0.14s ease, transform 0.1s ease;
-    }
-    .sample-thumb:hover:not(:disabled) {
-      border-color: var(--accent);
-      transform: translateY(-1px);
-    }
-    .sample-thumb.active {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 1px var(--accent);
-    }
-    .sample-thumb:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-    .sample-thumb img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-    .sample-thumb-num {
-      position: absolute;
-      right: 2px;
-      bottom: 2px;
-      padding: 0 4px;
-      border-radius: 3px;
-      background: rgba(15, 23, 42, 0.84);
-      color: #f8fafc;
-      font-size: 10px;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      line-height: 1.35;
-    }
-
-    .camera-pill {
-      position: absolute;
-      top: 10px;
-      left: 10px;
-      z-index: 3;
-      display: none;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      border-radius: 5px;
-      background: rgba(15, 23, 42, 0.84);
-      color: #f8fafc;
-      font-family: var(--font-sans);
-      font-variant-numeric: tabular-nums;
-      font-size: 11.5px;
-      font-weight: 500;
-      border: 1px solid rgba(148, 163, 184, 0.28);
-    }
-    .camera-pill.visible { display: inline-flex; }
-    .camera-pill .rec-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: #22c55e;
-      flex-shrink: 0;
-    }
-    .camera-pill.scanning .rec-dot { background: #ef4444; }
-    .camera-bar {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-top: 10px;
-      padding: 8px 10px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: var(--surface-subtle);
-    }
-    .camera-bar.open { display: flex; }
-    .camera-bar-group {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .btn-active-scan {
-      background: var(--fail-bg);
-      color: var(--fail);
-      border-color: var(--fail-border);
-    }
-    .btn-active-scan:hover:not(:disabled) {
-      background: var(--fail-bg);
-      border-color: var(--fail);
-    }
-
-    /* Threshold Controls (flat divider on desktop, bottom sheet on <640px) */
-    .threshold-sheet-header {
-      display: none;
-    }
-    .threshold-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 18px;
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px solid var(--border);
-    }
-    .control-field label {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 12.5px;
-      font-weight: 500;
-      color: var(--ink-secondary);
-      margin-bottom: 4px;
-      line-height: 1.2;
-    }
-    .control-field .slider-val {
-      font-family: var(--font-sans);
-      font-size: 12.5px;
-      font-weight: 600;
-      color: var(--ink);
-      font-variant-numeric: tabular-nums;
-    }
-    .control-field input[type="range"] {
-      width: 100%;
-      height: 18px;
-      margin: 0;
-      accent-color: var(--accent);
-      cursor: pointer;
-    }
-
-    /* Prominent QA Gate Decision Banner */
-    .qa-gate-banner {
-      padding: 12px 14px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--surface-subtle);
-      margin-bottom: 14px;
-      transition: background 0.16s ease, border-color 0.16s ease;
-    }
-    .qa-gate-banner.PASS {
-      background: var(--pass-bg);
-      border-color: var(--pass-border);
-    }
-    .qa-gate-banner.FAIL {
-      background: var(--fail-bg);
-      border-color: var(--fail-border);
-    }
-    .qa-gate-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 5px;
-    }
-    .qa-gate-label {
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--muted);
-    }
-    .qa-gate-banner.PASS .qa-gate-label { color: var(--pass); }
-    .qa-gate-banner.FAIL .qa-gate-label { color: var(--fail); }
-
-    .verdict-detail {
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--ink);
-      line-height: 1.35;
-    }
-    .status-badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 3px 10px;
-      border-radius: 5px;
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.02em;
-      font-variant-numeric: tabular-nums;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--muted);
-      white-space: nowrap;
-    }
-    .status-badge.qa-gate-badge {
-      font-size: 15.5px;
-      font-weight: 700;
-      padding: 5px 12px;
-      letter-spacing: 0.01em;
-    }
-    .status-badge.PASS {
-      background: var(--pass);
-      color: #ffffff;
-      border-color: var(--pass);
-    }
-    html[data-theme="dark"] .status-badge.PASS {
-      background: #15803d;
-      color: #f0fdf4;
-      border-color: #22c55e;
-    }
-    .status-badge.FAIL {
-      background: var(--fail);
-      color: #ffffff;
-      border-color: var(--fail);
-    }
-    html[data-theme="dark"] .status-badge.FAIL {
-      background: #b91c1c;
-      color: #fef2f2;
-      border-color: #ef4444;
-    }
-    .status-badge-sm {
-      padding: 2px 8px;
-      font-size: 11.5px;
-    }
-
-    /* Latency Section */
-    .latency-section {
-      padding-bottom: 14px;
-      margin-bottom: 14px;
-      border-bottom: 1px solid var(--border);
-    }
-    .latency-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 8px;
-    }
-    .latency-head span {
-      font-size: 12.5px;
-      font-weight: 500;
-      color: var(--ink-secondary);
-    }
-    .latency-head strong {
-      font-family: var(--font-sans);
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--ink);
-      font-variant-numeric: tabular-nums;
-    }
-    .latency-track {
-      display: flex;
-      height: 7px;
-      border-radius: 999px;
-      overflow: hidden;
-      background: var(--surface-subtle);
-      margin-bottom: 10px;
-    }
-    .seg-pre { background: var(--seg-pre); }
-    .seg-inf { background: var(--accent); }
-    .seg-post { background: var(--seg-post); }
-    .latency-metrics {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      font-size: 11.5px;
-      color: var(--muted);
-    }
-    .latency-metrics strong {
-      display: block;
-      font-family: var(--font-sans);
-      font-size: 12.5px;
-      color: var(--ink);
-      font-weight: 600;
-      margin-top: 2px;
-      font-variant-numeric: tabular-nums;
-    }
-    .swatch {
-      display: inline-block;
-      width: 8px;
-      height: 8px;
-      border-radius: 2px;
-      margin-right: 5px;
-      vertical-align: middle;
-      flex-shrink: 0;
-    }
-
-    /* Tables */
-    .table-head-label {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 8px;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--ink);
-    }
-    .table-wrap {
-      overflow-x: auto;
-      max-height: 230px;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-    }
-    .table-wrap-unbounded {
-      max-height: none;
-      overflow-y: visible;
-    }
-    .table-wrap-unbounded th,
-    .table-wrap-unbounded td {
-      white-space: nowrap;
-    }
-    .anomalies-table th,
-    .anomalies-table td {
-      padding: 7px 8px;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-    }
-    th {
-      text-align: left;
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--muted);
-      padding: 8px 10px;
-      background: var(--surface-subtle);
-      border-top: 1px solid var(--border);
-      border-bottom: 1px solid var(--border);
-      position: sticky;
-      top: 0;
-      z-index: 1;
-    }
-    td {
-      padding: 8px 10px;
-      border-bottom: 1px solid var(--border);
-      color: var(--ink-secondary);
-      font-variant-numeric: tabular-nums;
-    }
-    tbody tr:last-child td { border-bottom: 0; }
-    tbody tr:hover td { background: var(--surface-hover); }
-    .td-strong { color: var(--ink); font-weight: 500; }
-    .td-num {
-      font-family: var(--font-sans);
-      font-size: 12px;
-      color: var(--muted);
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-    .td-artifact {
-      font-family: var(--font-mono);
-      font-size: 12px;
-      color: var(--muted);
-      white-space: nowrap;
-    }
-    .td-artifact.td-strong {
-      color: var(--ink);
-      font-weight: 600;
-    }
-    .td-nowrap { white-space: nowrap; }
-    .class-cell { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-    .class-cell .swatch { margin-right: 0; }
-    .anomaly-row td:first-child {
-      border-left: 3px solid var(--row-accent, var(--accent));
-    }
-    .empty-cell { color: var(--muted); text-align: left; padding: 12px 10px; }
-
-    /* Pareto Chart */
-    .pareto-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .pareto-item {
-      display: grid;
-      grid-template-columns: 155px 1fr 44px;
-      align-items: center;
-      gap: 10px;
-      font-size: 13px;
-    }
-    .pareto-name {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      color: var(--ink);
-      font-weight: 500;
-      min-width: 0;
-    }
-    .pareto-name-text {
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .pareto-bar-bg {
-      height: 8px;
-      background: var(--surface-subtle);
-      border-radius: 999px;
-      overflow: hidden;
-    }
-    .pareto-bar-fill {
-      height: 100%;
-      background: var(--accent);
-      border-radius: 999px;
-      transition: width 0.25s ease;
-    }
-    .pareto-count {
-      text-align: right;
-      font-family: var(--font-sans);
-      font-size: 12.5px;
-      font-weight: 600;
-      color: var(--ink);
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* Model Spec Tables */
-    .spec-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 16px;
-      margin-bottom: 16px;
-    }
-    .mobile-sys-card {
-      display: none;
-      margin-bottom: 14px;
-    }
-    .mobile-sys-links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding-top: 10px;
-      margin-top: 8px;
-      border-top: 1px solid var(--border);
-    }
-    .mobile-sys-links a {
-      display: inline-flex;
-      align-items: center;
-      min-height: 44px;
-      padding: 0 12px;
-      border: 1px solid var(--border);
-      border-radius: var(--r-control);
-      color: var(--ink-secondary);
-      text-decoration: none;
-      font-size: 12.5px;
-      font-weight: 500;
-      background: var(--surface-subtle);
-    }
-
-    /* Toast Notifications */
-    .toast-container {
-      position: fixed;
-      right: 20px;
-      bottom: 20px;
-      z-index: 70;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      pointer-events: none;
-      max-width: 360px;
-    }
-    .toast {
-      pointer-events: auto;
-      background: var(--surface);
-      color: var(--ink);
-      border: 1px solid var(--border-strong);
-      border-left: 4px solid var(--accent);
-      border-radius: 8px;
-      padding: 10px 14px;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
-      font-size: 13px;
-      line-height: 1.35;
-      font-variant-numeric: tabular-nums;
-      opacity: 0;
-      transform: translateY(8px);
-      transition: opacity 0.18s ease, transform 0.18s ease;
-    }
-    .toast.visible {
-      opacity: 1;
-      transform: translateY(0);
-    }
-    .toast.PASS { border-left-color: var(--pass); }
-    .toast.FAIL { border-left-color: var(--fail); }
-    .toast-title {
-      font-weight: 600;
-      color: var(--ink);
-    }
-    .toast-sub {
-      font-size: 12px;
-      color: var(--muted);
-      margin-top: 2px;
-    }
-
-    /* Mobile Fixed Bottom Tab Bar (hidden on desktop/tablet) */
-    .mobile-tab-bar {
-      display: none;
-    }
-
-    /* Tablet (<1024px) */
-    @media (max-width: 1024px) {
-      .workspace-grid,
-      .analytics-grid,
-      .spec-grid {
-        grid-template-columns: 1fr;
-      }
-      .viewport-frame {
-        height: auto;
-        aspect-ratio: 4 / 3;
-        max-height: 460px;
-      }
-    }
-
-    /* Tablet drawer (641px - 900px) */
-    @media (max-width: 900px) and (min-width: 641px) {
-      .sidebar {
-        width: min(290px, 84vw);
-        transform: translateX(-100%);
-      }
-      .sidebar.open {
-        transform: translateX(0);
-      }
-      .sidebar-brand {
-        padding: 0 14px 0 18px;
-      }
-      .drawer-close-btn {
-        display: inline-flex;
-      }
-      .nav-item {
-        min-height: 44px;
-      }
-      .sidebar-links a {
-        min-height: 44px;
-        display: inline-flex;
-        align-items: center;
-      }
-      .main-col {
-        margin-left: 0;
-      }
-      .menu-btn {
-        display: inline-flex;
-        width: 44px;
-        height: 44px;
-      }
-      .page-meta { display: none; }
-      #themeToggleBtn {
-        width: 44px;
-        height: 44px;
-      }
-      .content {
-        padding: 14px 16px 32px;
-      }
-    }
-
-    /* Phone Layout (<640px: verified for 390x844 iPhone 14 & 360x800 Android) */
-    @media (max-width: 640px) {
-      .sidebar,
-      .backdrop,
-      .menu-btn,
-      .page-meta {
-        display: none !important;
-      }
-      .main-col {
-        margin-left: 0;
-      }
-      .mobile-sys-card {
-        display: block;
-      }
-
-      /* Clean single-row header: Title + Theme toggle ONLY */
-      .topbar {
-        height: 50px;
-        padding: 0 12px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        z-index: 44;
-      }
-      .topbar-left {
-        flex: 1;
-        min-width: 0;
-      }
-      .page-heading {
-        font-size: 15.5px;
-      }
-      #themeToggleBtn {
-        width: 44px;
-        height: 44px;
-        flex-shrink: 0;
-      }
-
-      /* Fixed bottom action bar (Upload PCB + Run 30-board batch) right above bottom tab bar */
-      .topbar-cta-group {
-        position: fixed;
-        left: 0;
-        right: 0;
-        bottom: calc(52px + env(safe-area-inset-bottom));
-        z-index: 44;
-        background: var(--surface);
-        border-top: 1px solid var(--border);
-        padding: 5px 10px;
-        display: grid;
-        grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
-        gap: 8px;
-      }
-      .topbar-cta-group .btn {
-        width: 100%;
-        min-height: 44px;
-        padding: 0 10px;
-        font-size: 13px;
-      }
-
-      /* Fixed bottom tab bar */
-      .mobile-tab-bar {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        position: fixed;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        z-index: 45;
-        background: var(--surface);
-        border-top: 1px solid var(--border);
-        padding-bottom: env(safe-area-inset-bottom);
-        min-height: calc(52px + env(safe-area-inset-bottom));
-      }
-      .mobile-tab {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 2px;
-        min-height: 50px;
-        padding: 4px 2px;
-        border: 0;
-        background: transparent;
-        color: var(--muted);
-        font-family: inherit;
-        font-size: 10.5px;
-        font-weight: 500;
-        letter-spacing: -0.01em;
-        cursor: pointer;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .mobile-tab svg {
-        width: 18px;
-        height: 18px;
-        stroke-width: 1.85;
-        flex-shrink: 0;
-      }
-      .mobile-tab[aria-current="page"] {
-        color: var(--accent);
-        font-weight: 600;
-      }
-
-      /* Content spacing clearing both fixed bottom bars */
-      .content {
-        padding: 8px 10px calc(122px + env(safe-area-inset-bottom));
-      }
-
-      /* Compact 2x2 KPI grid */
-      .kpi-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 6px;
-        margin-bottom: 8px;
-      }
-      .kpi-card {
-        padding: 6px 9px;
-      }
-      .kpi-label {
-        font-size: 11px;
-        margin-bottom: 2px;
-      }
-      .kpi-value {
-        font-size: 17px;
-        min-height: 20px;
-      }
-      .kpi-sub {
-        font-size: 10.5px;
-        margin-top: 1px;
-      }
-      .skeleton-bar-lg {
-        width: 58px;
-        height: 16px;
-      }
-
-      .workspace-grid,
-      .analytics-grid,
-      .spec-grid {
-        gap: 8px;
-        margin-bottom: 10px;
-      }
-
-      .card-header {
-        padding: 8px 10px;
-        flex-wrap: nowrap;
-        gap: 8px;
-      }
-      .qa-card-header {
-        padding: 7px 10px;
-      }
-      .qa-card-header .card-subtitle {
-        display: none;
-      }
-
-      /* Mobile Viewport Header: Row 1 = Title + Annotated/Raw + 44x44 Settings; Row 2 = Camera (Primary) + Test sample */
-      .card-header-viewport {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 6px;
-        padding: 6px 10px;
-      }
-      .viewport-header-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 6px;
-        width: 100%;
-      }
-      .viewport-title-wrap {
-        order: initial;
-        margin-right: 0;
-        flex: 1;
-        min-width: 0;
-      }
-      .viewport-header-right {
-        order: initial;
-        gap: 6px;
-      }
-      .settings-sheet-btn {
-        display: inline-flex;
-        width: 44px;
-        height: 44px;
-        flex-shrink: 0;
-      }
-      .card-header-viewport .toolbar-left {
-        order: initial;
-        width: 100%;
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 6px;
-      }
-      .card-header-viewport .toolbar-left .btn-sm {
-        width: 100%;
-        min-width: 0;
-      }
-
-      /* Promote Camera to Primary Blue CTA on phone */
-      #cameraBtn {
-        background: var(--accent);
-        color: #ffffff;
-        border-color: var(--accent);
-      }
-      html[data-theme="dark"] #cameraBtn {
-        background: #2563eb;
-        border-color: #2563eb;
-      }
-      #cameraBtn:hover:not(:disabled) {
-        background: var(--accent-hover);
-        border-color: var(--accent-hover);
-      }
-
-      .card-body { padding: 8px 10px; }
-      .qa-card-body { padding: 8px 10px 10px; }
-      .qa-gate-banner {
-        padding: 9px 12px;
-        margin-bottom: 10px;
-      }
-      .qa-gate-top {
-        margin-bottom: 3px;
-      }
-      .status-badge.qa-gate-badge {
-        font-size: 14.5px;
-        padding: 4px 10px;
-      }
-
-      /* Full-width 4:3 viewport on phone */
-      .viewport-frame {
-        width: 100%;
-        height: auto;
-        max-height: none;
-        aspect-ratio: 4 / 3;
-      }
-      .drop-zone {
-        width: calc(100% - 16px);
-        height: calc(100% - 16px);
-        padding: 12px;
-      }
-      .drop-zone-icon {
-        width: 36px;
-        height: 36px;
-        margin-bottom: 8px;
-      }
-      .drop-zone-title { font-size: 13.5px; }
-      .drop-zone-hint { font-size: 12px; margin-bottom: 8px; }
-      .drop-zone-status { font-size: 11.5px; padding: 3px 8px; }
-
-      /* Collapse sample strip on phone once a board is active so Viewport + PASS/FAIL badge fit above fold */
-      .viewport-card.has-board .sample-strip-wrap {
-        display: none;
-      }
-      .sample-thumb {
-        width: 60px;
-        height: 44px;
-      }
-
-      .btn-sm {
-        min-height: 44px;
-        padding: 0 10px;
-        font-size: 13px;
-        flex-shrink: 0;
-      }
-      .seg-group {
-        padding: 0;
-        min-height: 44px;
-        align-items: stretch;
-        flex-shrink: 0;
-      }
-      .seg-btn {
-        min-height: 44px;
-        padding: 0 8px;
-        font-size: 12px;
-        border-radius: 5px;
-      }
-
-      .camera-bar.open {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 8px;
-      }
-      .camera-bar-group {
-        width: 100%;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex-wrap: nowrap;
-      }
-      #captureBtn { width: 100%; min-height: 44px; }
-      #liveScanBtn { flex: 1 1 auto; min-height: 44px; }
-      #flipCameraBtn { width: 44px; height: 44px; flex-shrink: 0; }
-      #closeCameraBtn { min-height: 44px; flex-shrink: 0; }
-
-      /* Collapsible Settings Bottom Sheet for Confidence & NMS IoU sliders */
-      .threshold-container {
-        position: fixed;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        z-index: 55;
-        background: var(--surface);
-        border-top: 1px solid var(--border-strong);
-        border-radius: 14px 14px 0 0;
-        padding: 14px 16px calc(20px + env(safe-area-inset-bottom));
-        box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.32);
-        transform: translateY(110%);
-        transition: transform 0.22s ease;
-        visibility: hidden;
-      }
-      .threshold-container.open {
-        transform: translateY(0);
-        visibility: visible;
-      }
-      .threshold-sheet-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 12px;
-        padding-bottom: 10px;
-        border-bottom: 1px solid var(--border);
-      }
-      .threshold-sheet-title {
-        font-size: 15px;
-        font-weight: 600;
-        color: var(--ink);
-      }
-      .threshold-sheet-close {
-        width: 44px;
-        height: 44px;
-        border: 1px solid var(--border);
-        border-radius: var(--r-control);
-        background: var(--surface);
-        color: var(--ink);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-      }
-      .threshold-row {
-        grid-template-columns: 1fr;
-        gap: 14px;
-        margin-top: 0;
-        padding-top: 0;
-        border-top: 0;
-      }
-      .control-field input[type="range"] {
-        height: 44px;
-      }
-
-      /* Stacked Cards for Anomalies & Audit Tables on Phone */
-      .anomalies-wrap,
-      .audit-table-wrap {
-        max-height: none !important;
-        overflow: visible !important;
-      }
-      .responsive-cards-table thead {
-        display: none;
-      }
-      .responsive-cards-table,
-      .responsive-cards-table tbody,
-      .responsive-cards-table tr,
-      .responsive-cards-table td {
-        display: block;
-        width: 100%;
-      }
-      .responsive-cards-table tbody {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        padding: 8px 0;
-      }
-      .audit-table-wrap .responsive-cards-table tbody {
-        padding: 10px;
-      }
-      .responsive-cards-table tr {
-        background: var(--surface-subtle);
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        padding: 8px 10px;
-      }
-      .responsive-cards-table tr.anomaly-row {
-        border-left: 3px solid var(--row-accent, var(--accent));
-      }
-      .responsive-cards-table tr.anomaly-row td:first-child {
-        border-left: 0;
-      }
-      .responsive-cards-table tr.empty-row {
-        background: transparent;
-        border: 0;
-        padding: 0;
-      }
-      .responsive-cards-table td {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 10px;
-        padding: 4px 0;
-        border-bottom: 1px solid var(--border);
-        white-space: normal;
-        text-align: right;
-        font-size: 12.5px;
-      }
-      .responsive-cards-table td:last-child {
-        border-bottom: 0;
-      }
-      .responsive-cards-table td::before {
-        content: attr(data-label);
-        font-size: 11.5px;
-        font-weight: 500;
-        color: var(--muted);
-        text-align: left;
-        flex-shrink: 0;
-      }
-      .responsive-cards-table td.empty-cell {
-        display: block;
-        text-align: left;
-        border-bottom: 0;
-        padding: 8px 2px;
-      }
-      .responsive-cards-table td.empty-cell::before {
-        display: none;
-      }
-
-      .pareto-item {
-        grid-template-columns: 1fr auto;
-        row-gap: 5px;
-      }
-      .pareto-bar-bg { grid-column: 1 / -1; order: 3; }
-
-      .toast-container {
-        left: 10px;
-        right: 10px;
-        bottom: calc(114px + env(safe-area-inset-bottom));
-        max-width: none;
-      }
-    }
-  </style>
-</head>
-<body>
-  <a class="skip-link" href="#main-content">Skip to content</a>
-  <div class="backdrop" id="backdrop"></div>
-  <div class="sheet-backdrop" id="sheetBackdrop"></div>
-  <div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="false"></div>
-
-  <div class="shell">
-    <!-- Left Navigation Sidebar (Desktop & Tablet) -->
-    <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
-      <div class="sidebar-brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="4" y="4" width="16" height="16" rx="2"></rect>
-            <rect x="9" y="9" width="6" height="6"></rect>
-            <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"></path>
-          </svg>
-        </div>
-        <div>
-          <div class="brand-title">VisionInspect</div>
-          <div class="brand-sub">PCB AOI Console</div>
-        </div>
-        <button class="drawer-close-btn" id="drawerCloseBtn" aria-label="Close navigation menu">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+<!doctype html>
+<html lang="en" data-type="software">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="VisionInspect AI industrial PCB defect inspection console running YOLO26s v5.0 INT8 ONNX inference on Cloudflare Edge."
+    />
+    <meta name="theme-color" content="#f4f6f7" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="VisionInspect" />
+    <title>VisionInspect AI — PCB Quality Inspection</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+
+    <meta name="page-type" content="software" />
+    <meta name="site-kind" content="software" />
+    <link rel="preload" href="/inter.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/src/workspace.css" />
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.webgpu.min.js"
+    ></script>
+    <script type="module" src="/src/inspection.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header class="topbar wrap">
+      <a class="brand" href="#view-inspect" aria-label="VisionInspect home"
+        ><span
+          ><svg class="icon" aria-hidden="true"><use href="#i-scan-eye" /></svg></span
+        >VisionInspect</a
+      >
+      <nav aria-label="Workspace">
+        <button class="nav-item" data-view="inspect" aria-current="page" aria-label="Inspection">
+          <svg class="icon" aria-hidden="true"><use href="#i-scan-line" /></svg><span>Inspect</span>
         </button>
-      </div>
-
-      <nav class="sidebar-nav">
-        <div class="nav-group-label">Workspace</div>
-        <button class="nav-item" data-view="inspect" aria-current="page">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
-          Inspection
+        <button class="nav-item" data-view="analytics" aria-label="Analytics">
+          <svg class="icon" aria-hidden="true"><use href="#i-chart-no-axes-column" /></svg
+          ><span>Analytics</span>
         </button>
-        <button class="nav-item" data-view="analytics">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"></path><path d="M18 17V9"></path><path d="M13 17V5"></path><path d="M8 17v-3"></path></svg>
-          Analytics &amp; Audit
-        </button>
-        <button class="nav-item" data-view="benchmarks">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
-          Model &amp; Benchmarks
+        <button class="nav-item" data-view="benchmarks" aria-label="Model and benchmarks">
+          <svg class="icon" aria-hidden="true"><use href="#i-cpu" /></svg><span>Model</span>
         </button>
       </nav>
-
-      <div class="sidebar-footer">
-        <div class="sys-row">
-          <span>Runtime</span>
-          <span class="sys-val"><span class="status-dot" id="runtimeDot"></span><span id="engineMode">Loading...</span></span>
-        </div>
-        <div class="sys-row">
-          <span>Model</span>
-          <span class="sys-val sys-val-mono">YOLO26s v5.0 INT8</span>
-        </div>
-        <div class="sys-row">
-          <span>Artifact</span>
-          <span class="sys-val sys-val-mono">9.51 MB ONNX</span>
-        </div>
-        <button class="btn btn-secondary btn-sm" id="installPwaBtn" style="display:none; width:100%; margin: 4px 0 10px;">
-          Install app
+      <div class="utilities">
+        <span class="runtime" role="status"
+          ><span class="status-dot" id="runtimeDot"></span
+          ><span id="engineMode">Loading model</span></span
+        >
+        <button class="round" id="themeToggleBtn" aria-label="Toggle theme">
+          <svg class="icon" aria-hidden="true" id="themeIconMoon"><use href="#i-moon" /></svg
+          ><svg class="icon" aria-hidden="true" id="themeIconSun"><use href="#i-sun" /></svg>
         </button>
-        <div class="sidebar-links">
-          <a href="/api/health" target="_blank" rel="noopener">Health API</a>
-          <a href="/api/model/info" target="_blank" rel="noopener">Model JSON</a>
-          <a href="https://github.com/Haz1624/pcb-defect-detection" target="_blank" rel="noopener">GitHub</a>
-        </div>
+        <button
+          class="round"
+          id="settingsSheetBtn"
+          aria-label="Detection settings"
+          title="Detection settings"
+          aria-haspopup="dialog"
+        >
+          <svg class="icon" aria-hidden="true"><use href="#i-sliders-horizontal" /></svg>
+        </button>
       </div>
-    </aside>
+    </header>
+    <main id="main-content" class="wrap" tabindex="-1">
+      <h1 id="pageTitle" class="sr">PCB inspection</h1>
+      <section class="view-panel active" id="view-inspect" aria-label="Inspection workspace">
+        <div class="workspace" id="viewportCard">
+          <div class="viewer">
+            <div class="viewer-tools">
+              <button class="btn btn-secondary" id="newBoard">
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow-left" /></svg>New
+                inspection
+              </button>
+              <div class="seg-group" id="overlayToggleGroup" role="group" aria-label="Overlay mode">
+                <button class="seg-btn active" id="segAnnotated" aria-pressed="true">
+                  Annotated
+                </button>
+                <button class="seg-btn" id="segRaw" aria-pressed="false">Raw</button>
+              </div>
+            </div>
+            <div class="viewport-frame" id="viewportFrame">
+              <div id="dropZone" class="hero" data-enter>
+                <div class="board-art">
+                  <img
+                    src="/pico.jpg"
+                    alt=""
+                    width="1280"
+                    height="1098"
+                    draggable="false"
+                    fetchpriority="high"
+                  />
+                </div>
+                <div class="hero-copy">
+                  <div class="eyebrow">
+                    <svg class="icon" aria-hidden="true"><use href="#i-scan-search" /></svg> PCB
+                    defect detection
+                  </div>
+                  <h2>Inspect a board</h2>
+                  <p>
+                    <span class="drop-hint"
+                      >Drop an image here to check for 9 types of defects.</span
+                    ><span class="touch-hint">Check for 9 types of defects.</span>
+                  </p>
+                  <div class="actions">
+                    <button class="btn primary" id="uploadBtn">
+                      <svg class="icon" aria-hidden="true"><use href="#i-upload" /></svg>Upload
+                      image
+                    </button>
+                    <button class="btn glass" id="cameraBtn" disabled>
+                      <svg class="icon" aria-hidden="true"><use href="#i-camera" /></svg>Camera
+                    </button>
+                  </div>
+                </div>
+                <input type="file" id="fileInput" accept="image/*" hidden />
+              </div>
+              <canvas id="outputCanvas" role="img" aria-label="Inspected board"></canvas>
+              <video id="cameraVideo" autoplay playsinline muted></video>
+              <canvas id="liveOverlayCanvas"></canvas>
+              <div class="camera-pill" id="cameraPill" aria-live="polite">
+                <span class="rec-dot"></span>
+                <span id="cameraPillText">Camera ready</span>
+              </div>
+            </div>
 
-    <!-- Main Column -->
-    <div class="main-col">
-      <header class="topbar">
-        <div class="topbar-left">
-          <button class="menu-btn" id="menuBtn" aria-label="Open navigation menu" aria-expanded="false">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
-          </button>
-          <h1 class="page-heading" id="pageTitle">PCB Quality Inspection</h1>
-          <span class="page-meta" id="pageMeta"><span class="mono-artifact">YOLO26s v5.0 INT8</span> · 92.3% mAP@50 · Cloudflare Edge</span>
+            <div class="camera-bar" id="cameraBar" role="region" aria-label="Camera controls">
+              <button class="btn btn-primary btn-sm" id="captureBtn">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+                Capture &amp; Inspect
+              </button>
+              <div class="camera-bar-group">
+                <button class="btn btn-secondary btn-sm" id="liveScanBtn">Live scan</button>
+                <button
+                  class="btn btn-secondary icon-btn btn-sm"
+                  id="flipCameraBtn"
+                  aria-label="Switch front or rear camera"
+                  title="Switch front/rear camera"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <polyline points="23 4 23 10 17 10"></polyline>
+                    <polyline points="1 20 1 14 7 14"></polyline>
+                    <path
+                      d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"
+                    ></path>
+                  </svg>
+                </button>
+                <button class="btn btn-secondary btn-sm" id="closeCameraBtn">Close</button>
+              </div>
+            </div>
+          </div>
+          <article class="report card" aria-label="Inspection results">
+            <div class="card-header">
+              <div>
+                <h2>Inspection result</h2>
+                <div class="card-subtitle" id="currentBoardName"></div>
+              </div>
+            </div>
+            <div class="card-body qa-card-body">
+              <div class="qa-gate-banner" id="qaGateBanner" role="status">
+                <div class="qa-gate-top">
+                  <span class="qa-gate-label">Decision</span>
+                  <span class="status-badge qa-gate-badge" id="qaBadge">READY</span>
+                </div>
+                <div class="verdict-detail" id="verdictSub">
+                  Select a sample board or upload a PCB photo
+                </div>
+              </div>
+
+              <div class="latency-section">
+                <div class="latency-head">
+                  <span>Processing time</span>
+                  <strong id="e2eMs">—</strong>
+                </div>
+                <div class="latency-track" aria-hidden="true">
+                  <div class="seg-pre" id="barPre" style="width: 10%"></div>
+                  <div class="seg-inf" id="barInf" style="width: 85%"></div>
+                  <div class="seg-post" id="barPost" style="width: 5%"></div>
+                </div>
+                <div class="latency-metrics">
+                  <div>
+                    <span class="swatch" style="background: var(--seg-pre)"></span>Preprocess
+                    <strong id="preMs">—</strong>
+                  </div>
+                  <div>
+                    <span class="swatch" style="background: var(--accent)"></span
+                    ><span id="inferEngineLabel">ONNX Web</span>
+                    <strong id="inferMs">—</strong>
+                  </div>
+                  <div>
+                    <span class="swatch" style="background: var(--seg-post)"></span>NMS
+                    <strong id="postMs">—</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div class="table-head-label">
+                <span>Defects</span>
+                <span class="card-subtitle" id="defectCount">0 found</span>
+              </div>
+              <div class="table-wrap anomalies-wrap">
+                <table class="anomalies-table responsive-cards-table">
+                  <thead>
+                    <tr>
+                      <th>Defect class</th>
+                      <th>Score</th>
+                      <th>Bounds (px)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="detTable">
+                    <tr class="empty-row">
+                      <td colspan="3" class="empty-cell">No detections yet.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </article>
         </div>
-
-        <div class="topbar-actions">
-          <button class="btn btn-secondary icon-btn" id="themeToggleBtn" aria-label="Toggle dark mode" title="Toggle dark mode">
-            <svg id="themeIconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
-            <svg id="themeIconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
-          </button>
-          <div class="topbar-cta-group">
-            <label class="btn btn-secondary" id="uploadLabelBtn" title="Upload PCB (U)">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-              Upload PCB
-              <input type="file" id="fileInput" accept="image/*" />
-            </label>
-            <button class="btn btn-primary" id="batchSimBtn" disabled title="Run all 30 real test PCBs">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-              Run 30-board batch
+        <div id="placeholderMsg" class="drop-zone-status" role="status"></div>
+        <div class="section-heading">
+          <h2>Sample boards <span class="count">30</span></h2>
+          <div class="actions">
+            <button
+              id="batchSimBtn"
+              class="btn btn-secondary"
+              disabled
+              title="Inspect all 30 boards"
+            >
+              <svg class="icon" aria-hidden="true"><use href="#i-layers" /></svg>Run batch
+            </button>
+            <button class="round" aria-label="Previous samples" id="prevSamples">
+              <svg class="icon" aria-hidden="true"><use href="#i-chevron-left" /></svg>
+            </button>
+            <button class="round" aria-label="Next samples" id="nextSamples">
+              <svg class="icon" aria-hidden="true"><use href="#i-chevron-right" /></svg>
             </button>
           </div>
         </div>
-      </header>
-
-      <main class="content" id="main-content">
-        <!-- View 1: Inspection Workspace -->
-        <section class="view-panel active" id="view-inspect" aria-label="Inspection workspace">
-          <div class="kpi-grid">
-            <div class="kpi-card">
-              <div class="kpi-label">Boards inspected</div>
-              <div class="kpi-value" id="kpiTotal">0</div>
-              <div class="kpi-sub" id="kpiPassFail">0 passed · 0 failed</div>
+        <div
+          class="sample-strip"
+          id="sampleStrip"
+          role="group"
+          aria-label="Inspect a sample board"
+        ></div>
+        <div class="section-heading">
+          <h2>This session</h2>
+          <button class="text-action" id="goAnalytics">
+            View analytics
+            <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
+          </button>
+        </div>
+        <div id="metrics" class="kpi-grid">
+          <div class="stat">
+            <div class="stat-label">
+              <span
+                ><svg class="icon" aria-hidden="true"><use href="#i-scan-line" /></svg></span
+              >Boards inspected
             </div>
-            <div class="kpi-card">
-              <div class="kpi-label">First-pass yield</div>
-              <div class="kpi-value" id="kpiYield"><span class="skeleton-bar skeleton-bar-lg" aria-label="Pending"></span></div>
-              <div class="kpi-sub">QA gate pass rate</div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">Average inference</div>
-              <div class="kpi-value" id="kpiLatency"><span class="skeleton-bar skeleton-bar-lg" aria-label="Pending"></span></div>
-              <div class="kpi-sub" id="kpiFps">ONNX Runtime Web</div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">Defects detected</div>
-              <div class="kpi-value" id="kpiDefects">0</div>
-              <div class="kpi-sub" id="kpiTopDefect">Top class: none</div>
-            </div>
+            <strong id="kpiTotal">—</strong>
+            <small id="kpiPassFail"></small>
           </div>
-
-          <div class="workspace-grid">
-            <!-- Left: Inspection Viewport -->
-            <div class="card viewport-card" id="viewportCard">
-              <div class="card-header card-header-viewport">
-                <div class="viewport-header-top">
-                  <div class="viewport-title-wrap">
-                    <div class="card-title">Inspection viewport</div>
-                    <div class="card-subtitle" id="currentBoardName">No board selected</div>
-                  </div>
-                  <div class="viewport-header-right">
-                    <div class="seg-group is-disabled" id="overlayToggleGroup" role="group" aria-label="Overlay mode" title="Load a board first">
-                      <button class="seg-btn active" id="segAnnotated" disabled title="Load a board first">Annotated</button>
-                      <button class="seg-btn" id="segRaw" disabled title="Load a board first">Raw</button>
-                    </div>
-                    <button type="button" class="btn btn-secondary icon-btn settings-sheet-btn" id="settingsSheetBtn" aria-label="Threshold settings" title="Threshold settings" aria-expanded="false" aria-controls="thresholdSheet">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
-                    </button>
-                  </div>
-                </div>
-                <div class="toolbar-left">
-                  <button class="btn btn-secondary btn-sm" id="cameraBtn" disabled title="Open live camera">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
-                    Camera
-                  </button>
-                  <button class="btn btn-secondary btn-sm" id="realSampleBtn" disabled title="Test next sample (Space)">
-                    Test sample (1/30)
-                  </button>
-                </div>
-              </div>
-
-              <div class="card-body">
-                <div class="viewport-frame" id="viewportFrame">
-                  <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="Drag a PCB image here or click to upload">
-                    <div class="drop-zone-icon" aria-hidden="true">
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                        <polyline points="17 8 12 3 7 8"></polyline>
-                        <line x1="12" y1="3" x2="12" y2="15"></line>
-                      </svg>
-                    </div>
-                    <div class="drop-zone-title">Drag a PCB image here or click to upload</div>
-                    <div class="drop-zone-hint">or pick a test sample</div>
-                    <div class="drop-zone-status" id="placeholderMsg">
-                      <span class="loading-spinner" aria-hidden="true"></span>
-                      <span>Loading <strong class="mono-artifact">YOLO26s INT8</strong> (<span class="mono-artifact">9.51 MB ONNX</span>)...</span>
-                    </div>
-                  </div>
-                  <canvas id="outputCanvas"></canvas>
-                  <video id="cameraVideo" autoplay playsinline muted></video>
-                  <canvas id="liveOverlayCanvas"></canvas>
-                  <div class="camera-pill" id="cameraPill" aria-live="polite">
-                    <span class="rec-dot"></span>
-                    <span id="cameraPillText">Camera ready</span>
-                  </div>
-                </div>
-
-                <!-- 30-Board Clickable Sample Strip -->
-                <div class="sample-strip-wrap" id="sampleStripWrap" aria-label="Test sample boards">
-                  <div class="sample-strip-label">
-                    <span>Test samples (30 real PCBs)</span>
-                    <span>Click any thumbnail to inspect</span>
-                  </div>
-                  <div class="sample-strip" id="sampleStrip" role="list"></div>
-                </div>
-
-                <div class="camera-bar" id="cameraBar" role="region" aria-label="Camera controls">
-                  <button class="btn btn-primary btn-sm" id="captureBtn">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3"></circle></svg>
-                    Capture &amp; Inspect
-                  </button>
-                  <div class="camera-bar-group">
-                    <button class="btn btn-secondary btn-sm" id="liveScanBtn">Live scan</button>
-                    <button class="btn btn-secondary icon-btn btn-sm" id="flipCameraBtn" aria-label="Switch front or rear camera" title="Switch front/rear camera">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
-                    </button>
-                    <button class="btn btn-secondary btn-sm" id="closeCameraBtn">Close</button>
-                  </div>
-                </div>
-
-                <!-- Threshold Sliders (inline on desktop/tablet, collapsible bottom sheet on phone) -->
-                <div class="threshold-container" id="thresholdSheet" role="region" aria-label="Detection thresholds">
-                  <div class="threshold-sheet-header">
-                    <div class="threshold-sheet-title">Detection thresholds</div>
-                    <button type="button" class="threshold-sheet-close" id="closeSettingsSheetBtn" aria-label="Close threshold settings">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                    </button>
-                  </div>
-                  <div class="threshold-row">
-                    <div class="control-field">
-                      <label for="confSlider">
-                        <span>Confidence threshold</span>
-                        <span class="slider-val" id="confVal">0.30</span>
-                      </label>
-                      <input type="range" id="confSlider" min="0.10" max="0.90" step="0.05" value="0.30" />
-                    </div>
-                    <div class="control-field">
-                      <label for="iouSlider">
-                        <span>NMS IoU threshold</span>
-                        <span class="slider-val" id="iouVal">0.45</span>
-                      </label>
-                      <input type="range" id="iouSlider" min="0.10" max="0.90" step="0.05" value="0.45" />
-                    </div>
-                  </div>
-                </div>
-              </div>
+          <div class="stat">
+            <div class="stat-label">
+              <span
+                ><svg class="icon" aria-hidden="true"><use href="#i-shield-check" /></svg></span
+              >Pass rate
             </div>
-
-            <!-- Right: QA Verdict & Anomalies (sticky on desktop/wide) -->
-            <div class="card qa-report-card" id="qaReportCard">
-              <div class="card-header qa-card-header">
-                <div>
-                  <div class="card-title">Quality assurance report</div>
-                  <div class="card-subtitle">Automated pass/fail gate &amp; latency</div>
-                </div>
-              </div>
-
-              <div class="card-body qa-card-body">
-                <div class="qa-gate-banner" id="qaGateBanner">
-                  <div class="qa-gate-top">
-                    <span class="qa-gate-label">Gate decision</span>
-                    <span class="status-badge qa-gate-badge" id="qaBadge">READY</span>
-                  </div>
-                  <div class="verdict-detail" id="verdictSub">Select a sample board or upload a PCB photo</div>
-                </div>
-
-                <div class="latency-section">
-                  <div class="latency-head">
-                    <span>Pipeline latency</span>
-                    <strong id="e2eMs"><span class="skeleton-bar skeleton-bar-sm" aria-label="Pending"></span></strong>
-                  </div>
-                  <div class="latency-track" aria-hidden="true">
-                    <div class="seg-pre" id="barPre" style="width: 10%"></div>
-                    <div class="seg-inf" id="barInf" style="width: 85%"></div>
-                    <div class="seg-post" id="barPost" style="width: 5%"></div>
-                  </div>
-                  <div class="latency-metrics">
-                    <div>
-                      <span class="swatch" style="background: var(--seg-pre)"></span>Preprocess
-                      <strong id="preMs"><span class="skeleton-bar skeleton-bar-sm" aria-label="Pending"></span></strong>
-                    </div>
-                    <div>
-                      <span class="swatch" style="background: var(--accent)"></span><span id="inferEngineLabel">ONNX Web</span>
-                      <strong id="inferMs"><span class="skeleton-bar skeleton-bar-sm" aria-label="Pending"></span></strong>
-                    </div>
-                    <div>
-                      <span class="swatch" style="background: var(--seg-post)"></span>NMS
-                      <strong id="postMs"><span class="skeleton-bar skeleton-bar-sm" aria-label="Pending"></span></strong>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="table-head-label">
-                  <span>Detected anomalies</span>
-                  <span class="card-subtitle" id="defectCount">0 found</span>
-                </div>
-                <div class="table-wrap anomalies-wrap">
-                  <table class="anomalies-table responsive-cards-table">
-                    <thead>
-                      <tr>
-                        <th>Defect class</th>
-                        <th>Conf</th>
-                        <th>Box (px)</th>
-                      </tr>
-                    </thead>
-                    <tbody id="detTable">
-                      <tr class="empty-row"><td colspan="3" class="empty-cell">No detections yet.</td></tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
+            <strong id="kpiYield">—</strong>
           </div>
-
-          <!-- Inline Analytics Preview below workspace on main view -->
-          <div class="analytics-grid">
-            <div class="card">
-              <div class="card-header">
-                <div>
-                  <div class="card-title">Defect distribution</div>
-                  <div class="card-subtitle">Counts across inspected boards</div>
-                </div>
-                <button class="btn btn-secondary btn-sm" id="resetStatsBtn">Reset session</button>
-              </div>
-              <div class="card-body">
-                <div id="paretoChart" class="card-subtitle">
-                  Run a single inspection or click Run 30-board batch to populate defect distribution.
-                </div>
-              </div>
+          <div class="stat">
+            <div class="stat-label">
+              <span
+                ><svg class="icon" aria-hidden="true"><use href="#i-triangle-alert" /></svg></span
+              >Defects found
             </div>
-
-            <div class="card">
-              <div class="card-header">
-                <div>
-                  <div class="card-title">Inspection audit log</div>
-                  <div class="card-subtitle">Traceable session record</div>
-                </div>
-                <button class="btn btn-secondary btn-sm" id="exportCsvBtn" disabled>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                  Export CSV
-                </button>
-              </div>
-              <div class="card-body" style="padding: 0;">
-                <div class="table-wrap audit-table-wrap" style="max-height: 250px;">
-                  <table class="responsive-cards-table">
-                    <thead>
-                      <tr>
-                        <th class="col-hide-sm">Time</th>
-                        <th>Board</th>
-                        <th>Status</th>
-                        <th>Defects</th>
-                        <th>Inference</th>
-                      </tr>
-                    </thead>
-                    <tbody id="historyTable">
-                      <tr class="empty-row"><td colspan="5" class="empty-cell">No boards inspected in this session yet.</td></tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
+            <strong id="kpiDefects">—</strong>
+            <small id="kpiTopDefect"></small>
           </div>
-        </section>
-
-        <!-- View 2: Dedicated Analytics & Audit -->
-        <section class="view-panel" id="view-analytics" aria-label="Analytics and audit">
-          <div class="analytics-grid">
-            <div class="card">
-              <div class="card-header">
-                <div>
-                  <div class="card-title">Defect Pareto breakdown</div>
-                  <div class="card-subtitle">Ranked frequency by defect class</div>
-                </div>
-                <button class="btn btn-secondary btn-sm" id="resetStatsBtn2">Reset session</button>
-              </div>
-              <div class="card-body">
-                <div id="paretoChartFull" class="card-subtitle">
-                  No defects logged yet. Run a 30-board batch to generate analytics.
-                </div>
-              </div>
+          <div class="stat">
+            <div class="stat-label">
+              <span
+                ><svg class="icon" aria-hidden="true"><use href="#i-timer" /></svg></span
+              >Avg. inference
             </div>
-
-            <div class="card">
-              <div class="card-header">
-                <div>
-                  <div class="card-title">Full session audit log</div>
-                  <div class="card-subtitle">All inspections recorded this session</div>
-                </div>
-                <button class="btn btn-secondary btn-sm" id="exportCsvBtn2" disabled>Export CSV</button>
-              </div>
-              <div class="card-body" style="padding: 0;">
-                <div class="table-wrap audit-table-wrap" style="max-height: 460px;">
-                  <table class="responsive-cards-table">
-                    <thead>
-                      <tr>
-                        <th>Time</th>
-                        <th>Board</th>
-                        <th>Status</th>
-                        <th>Defects</th>
-                        <th>Classes</th>
-                        <th>Inference</th>
-                      </tr>
-                    </thead>
-                    <tbody id="historyTableFull">
-                      <tr class="empty-row"><td colspan="6" class="empty-cell">No boards inspected yet.</td></tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
+            <strong id="kpiLatency">—</strong>
+            <small id="kpiFps"></small>
           </div>
-        </section>
-
-        <!-- View 3: Model & Hardware Benchmarks -->
-        <section class="view-panel" id="view-benchmarks" aria-label="Model and benchmarks">
-          <!-- Mobile Runtime & Artifact Info Card -->
-          <div class="card mobile-sys-card" aria-label="Edge runtime and artifact details">
+        </div>
+      </section>
+      <section class="view-panel" id="view-analytics" aria-label="Analytics and audit">
+        <div class="analytics-grid">
+          <div class="card">
             <div class="card-header">
               <div>
-                <div class="card-title">Edge runtime &amp; artifact</div>
-                <div class="card-subtitle">Local browser inference status</div>
+                <div class="card-title">Defect distribution</div>
+                <div class="card-subtitle">Ranked frequency by defect class</div>
               </div>
+              <button class="btn btn-secondary btn-sm" id="resetStatsBtn2">Reset session</button>
             </div>
             <div class="card-body">
-              <div class="sys-row">
-                <span>Runtime</span>
-                <span class="sys-val"><span class="status-dot" id="runtimeDotMobile"></span><span id="engineModeMobile">Loading...</span></span>
-              </div>
-              <div class="sys-row">
-                <span>Model</span>
-                <span class="sys-val sys-val-mono">YOLO26s v5.0 INT8</span>
-              </div>
-              <div class="sys-row">
-                <span>Artifact</span>
-                <span class="sys-val sys-val-mono">9.51 MB ONNX</span>
-              </div>
-              <button class="btn btn-secondary btn-sm" id="installPwaBtnMobile" style="display:none; width:100%; margin: 8px 0 4px;">
-                Install app
-              </button>
-              <div class="mobile-sys-links">
-                <a href="/api/health" target="_blank" rel="noopener">Health API</a>
-                <a href="/api/model/info" target="_blank" rel="noopener">Model JSON</a>
-                <a href="https://github.com/Haz1624/pcb-defect-detection" target="_blank" rel="noopener">GitHub</a>
-              </div>
-            </div>
-          </div>
-
-          <div class="spec-grid">
-            <div class="card">
-              <div class="card-header">
-                <div>
-                  <div class="card-title">Model progression</div>
-                  <div class="card-subtitle">Evaluated on 687 unseen real PCB validation boards</div>
-                </div>
-              </div>
-              <div class="card-body" style="padding: 0;">
-                <div class="table-wrap table-wrap-unbounded">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Release</th>
-                        <th>Architecture</th>
-                        <th>Dataset</th>
-                        <th>Precision</th>
-                        <th>Recall</th>
-                        <th>mAP@50</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td class="td-artifact">v2.0</td>
-                        <td>YOLO11n (2.6M)</td>
-                        <td>189 real PCBs</td>
-                        <td>79.1%</td>
-                        <td>48.4%</td>
-                        <td>50.2%</td>
-                      </tr>
-                      <tr>
-                        <td class="td-artifact">v3.0</td>
-                        <td>YOLO11n (2.6M)</td>
-                        <td>5,209 real PCBs</td>
-                        <td>68.2%</td>
-                        <td>71.0%</td>
-                        <td>71.1%</td>
-                      </tr>
-                      <tr>
-                        <td class="td-artifact">v4.0</td>
-                        <td>YOLO26s (9.5M)</td>
-                        <td>5,209 real PCBs</td>
-                        <td>74.8%</td>
-                        <td>78.5%</td>
-                        <td>81.2%</td>
-                      </tr>
-                      <tr>
-                        <td class="td-artifact td-strong">v5.0</td>
-                        <td class="td-strong">YOLO26s (9.5M)</td>
-                        <td class="td-strong">3-dataset clean + balanced</td>
-                        <td class="td-strong">91.4%</td>
-                        <td class="td-strong">85.9%</td>
-                        <td class="td-strong">92.3%</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-
-            <div class="card">
-              <div class="card-header">
-                <div>
-                  <div class="card-title">Hardware inference benchmarks</div>
-                  <div class="card-subtitle"><span class="mono-artifact">YOLO26s</span> · 640x640 · RTX 3050 Ti &amp; 16-core Intel CPU</div>
-                </div>
-              </div>
-              <div class="card-body" style="padding: 0;">
-                <div class="table-wrap table-wrap-unbounded">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Runtime</th>
-                        <th>Artifact</th>
-                        <th>Size</th>
-                        <th>p95</th>
-                        <th>FPS</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td class="td-strong">PyTorch CUDA</td>
-                        <td class="td-artifact">best.pt</td>
-                        <td>19.38 MB</td>
-                        <td>13.3 ms</td>
-                        <td class="td-strong">79.6</td>
-                      </tr>
-                      <tr>
-                        <td class="td-strong">ONNX CPU (FP32)</td>
-                        <td class="td-artifact">best_fp32.onnx</td>
-                        <td>36.40 MB</td>
-                        <td>66.1 ms</td>
-                        <td class="td-strong">16.6</td>
-                      </tr>
-                      <tr>
-                        <td>PyTorch CPU</td>
-                        <td class="td-artifact">best.pt</td>
-                        <td>19.38 MB</td>
-                        <td>85.0 ms</td>
-                        <td>12.8</td>
-                      </tr>
-                      <tr>
-                        <td class="td-strong">ONNX INT8 (Edge)</td>
-                        <td class="td-artifact">yolo26s_int8.onnx</td>
-                        <td class="td-strong">9.51 MB</td>
-                        <td>106.0 ms</td>
-                        <td>10.3</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
+              <div id="paretoChartFull" class="card-subtitle">
+                No defects recorded this session.
               </div>
             </div>
           </div>
@@ -2333,1219 +326,481 @@
           <div class="card">
             <div class="card-header">
               <div>
-                <div class="card-title">Per-class validation accuracy (<span class="mono-artifact">YOLO26s v5.0</span>)</div>
-                <div class="card-subtitle">Evaluated on 687 unseen real validation boards (734 labeled defects)</div>
+                <div class="card-title">Inspection history</div>
+                <div class="card-subtitle">All inspections recorded this session</div>
               </div>
+              <button class="btn btn-secondary btn-sm" id="exportCsvBtn2" disabled>
+                Export CSV
+              </button>
             </div>
-            <div class="card-body" style="padding: 0;">
-              <div class="table-wrap table-wrap-unbounded">
-                <table>
+            <div class="card-body" style="padding: 0">
+              <div class="table-wrap audit-table-wrap" style="max-height: 460px">
+                <table class="responsive-cards-table">
                   <thead>
                     <tr>
-                      <th>Defect class</th>
-                      <th>Precision</th>
-                      <th>Recall</th>
-                      <th>mAP@50</th>
-                      <th>mAP@50-95</th>
-                      <th>Val instances</th>
+                      <th>Time</th>
+                      <th>Board</th>
+                      <th>Status</th>
+                      <th>Defects</th>
+                      <th>Classes</th>
+                      <th>Inference</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    <tr><td class="td-strong">shifted_component</td><td>100.0%</td><td>96.5%</td><td class="td-strong">99.7%</td><td>74.7%</td><td>31</td></tr>
-                    <tr><td class="td-strong">insufficient_solder</td><td>94.5%</td><td>96.8%</td><td class="td-strong">97.3%</td><td>60.6%</td><td>187</td></tr>
-                    <tr><td class="td-strong">solder_void</td><td>89.0%</td><td>95.2%</td><td class="td-strong">97.2%</td><td>64.3%</td><td>104</td></tr>
-                    <tr><td class="td-strong">physical_damage</td><td>86.9%</td><td>86.7%</td><td class="td-strong">96.9%</td><td>47.1%</td><td>15</td></tr>
-                    <tr><td class="td-strong">missing_component</td><td>100.0%</td><td>86.8%</td><td class="td-strong">95.0%</td><td>67.4%</td><td>74</td></tr>
-                    <tr><td class="td-strong">solder_bridge</td><td>93.9%</td><td>83.4%</td><td class="td-strong">91.1%</td><td>55.0%</td><td>181</td></tr>
-                    <tr><td class="td-strong">excess_solder</td><td>97.0%</td><td>80.2%</td><td class="td-strong">90.0%</td><td>48.6%</td><td>111</td></tr>
-                    <tr><td>burn</td><td>70.2%</td><td>61.3%</td><td class="td-strong">70.8%</td><td>53.8%</td><td>31</td></tr>
+                  <tbody id="historyTableFull">
+                    <tr class="empty-row">
+                      <td colspan="6" class="empty-cell">No boards inspected yet.</td>
+                    </tr>
                   </tbody>
                 </table>
               </div>
             </div>
           </div>
-        </section>
-      </main>
-    </div>
-  </div>
-
-  <!-- Mobile Fixed Bottom Tab Bar (<640px) -->
-  <nav class="mobile-tab-bar" id="mobileTabBar" aria-label="Mobile navigation">
-    <button type="button" class="mobile-tab" data-view="inspect" aria-current="page">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
-      <span>Inspection</span>
-    </button>
-    <button type="button" class="mobile-tab" data-view="analytics">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"></path><path d="M18 17V9"></path><path d="M13 17V5"></path><path d="M8 17v-3"></path></svg>
-      <span>Analytics &amp; Audit</span>
-    </button>
-    <button type="button" class="mobile-tab" data-view="benchmarks">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
-      <span>Model &amp; Benchmarks</span>
-    </button>
-  </nav>
-
-  <script>
-    const IMG_SIZE = 640;
-    const CLASSES = [
-      "insufficient_solder",
-      "excess_solder",
-      "solder_bridge",
-      "solder_void",
-      "missing_component",
-      "shifted_component",
-      "burn",
-      "physical_damage",
-      "oxidation"
-    ];
-    const CRITICAL_CLASSES = new Set([
-      "solder_bridge",
-      "missing_component",
-      "insufficient_solder",
-      "burn",
-      "physical_damage"
-    ]);
-    const CLASS_COLORS = {
-      insufficient_solder: "#f59e0b",
-      excess_solder: "#0284c7",
-      solder_bridge: "#dc2626",
-      solder_void: "#0d9488",
-      missing_component: "#ea580c",
-      shifted_component: "#16a34a",
-      burn: "#b91c1c",
-      physical_damage: "#e11d48",
-      oxidation: "#0891b2"
-    };
-    const REAL_SAMPLES = Array.from(
-      { length: 30 },
-      (_, i) => `real_pcb_${String(i + 1).padStart(2, "0")}.jpg`
-    );
-
-    const confSlider = document.getElementById("confSlider");
-    const iouSlider = document.getElementById("iouSlider");
-    const confVal = document.getElementById("confVal");
-    const iouVal = document.getElementById("iouVal");
-    const overlayToggleGroup = document.getElementById("overlayToggleGroup");
-    const segAnnotated = document.getElementById("segAnnotated");
-    const segRaw = document.getElementById("segRaw");
-    const exportCsvBtn = document.getElementById("exportCsvBtn");
-    const exportCsvBtn2 = document.getElementById("exportCsvBtn2");
-    const realSampleBtn = document.getElementById("realSampleBtn");
-    const cameraBtn = document.getElementById("cameraBtn");
-    const batchSimBtn = document.getElementById("batchSimBtn");
-    const fileInput = document.getElementById("fileInput");
-    const viewportCard = document.getElementById("viewportCard");
-    const viewportFrame = document.getElementById("viewportFrame");
-    const dropZone = document.getElementById("dropZone");
-    const sampleStrip = document.getElementById("sampleStrip");
-    const outputCanvas = document.getElementById("outputCanvas");
-    const cameraVideo = document.getElementById("cameraVideo");
-    const liveOverlayCanvas = document.getElementById("liveOverlayCanvas");
-    const cameraPill = document.getElementById("cameraPill");
-    const cameraPillText = document.getElementById("cameraPillText");
-    const cameraBar = document.getElementById("cameraBar");
-    const captureBtn = document.getElementById("captureBtn");
-    const liveScanBtn = document.getElementById("liveScanBtn");
-    const flipCameraBtn = document.getElementById("flipCameraBtn");
-    const closeCameraBtn = document.getElementById("closeCameraBtn");
-    const placeholderMsg = document.getElementById("placeholderMsg");
-    const sidebar = document.getElementById("sidebar");
-    const backdrop = document.getElementById("backdrop");
-    const sheetBackdrop = document.getElementById("sheetBackdrop");
-    const thresholdSheet = document.getElementById("thresholdSheet");
-    const settingsSheetBtn = document.getElementById("settingsSheetBtn");
-    const closeSettingsSheetBtn = document.getElementById("closeSettingsSheetBtn");
-    const menuBtn = document.getElementById("menuBtn");
-    const toastContainer = document.getElementById("toastContainer");
-    const qaGateBanner = document.getElementById("qaGateBanner");
-    const qaBadge = document.getElementById("qaBadge");
-
-    const SKELETON_LG = '<span class="skeleton-bar skeleton-bar-lg" aria-label="Pending"></span>';
-    const SKELETON_SM = '<span class="skeleton-bar skeleton-bar-sm" aria-label="Pending"></span>';
-
-    let ortSession = null;
-    let lastImage = null;
-    let lastFilename = "pcb.jpg";
-    let lastResult = null;
-    let showingRaw = false;
-    let sliderTimer = null;
-    let realIdx = 0;
-    let activeSampleIndex = -1;
-    let batchRunning = false;
-    let batchAbort = false;
-    let cameraStream = null;
-    let cameraActive = false;
-    let liveScanning = false;
-    let facingMode = "environment";
-    let inFlightInference = Promise.resolve();
-
-    function setOverlayToggleEnabled(enabled, tooltipText) {
-      const tip = tooltipText || (enabled ? "Toggle Annotated / Raw (A)" : "Load a board first");
-      segAnnotated.disabled = !enabled;
-      segRaw.disabled = !enabled;
-      overlayToggleGroup.classList.toggle("is-disabled", !enabled);
-      overlayToggleGroup.setAttribute("title", tip);
-      segAnnotated.setAttribute("title", tip);
-      segRaw.setAttribute("title", tip);
-    }
-    setOverlayToggleEnabled(false, "Load a board first");
-
-    function showToast(title, subtitle, tone = "") {
-      if (!toastContainer) return;
-      while (toastContainer.children.length >= 2) {
-        toastContainer.removeChild(toastContainer.firstChild);
-      }
-      const el = document.createElement("div");
-      el.className = `toast ${tone}`.trim();
-      el.setAttribute("role", "status");
-      el.innerHTML = `<div class="toast-title">${title}</div>${subtitle ? `<div class="toast-sub">${subtitle}</div>` : ""}`;
-      toastContainer.appendChild(el);
-      requestAnimationFrame(() => el.classList.add("visible"));
-      setTimeout(() => {
-        el.classList.remove("visible");
-        setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 200);
-      }, 3200);
-    }
-
-    /* Render 30-board horizontal sample thumbnail strip */
-    function initSampleStrip() {
-      if (!sampleStrip) return;
-      sampleStrip.innerHTML = REAL_SAMPLES.map((fname, idx) => {
-        const num = String(idx + 1).padStart(2, "0");
-        return `
-          <button type="button" class="sample-thumb" role="listitem" data-sample-idx="${idx}" disabled title="Inspect ${fname}" aria-label="Inspect sample ${num} (${fname})" aria-pressed="false">
-            <img src="/samples/${fname}" alt="${fname}" loading="lazy" decoding="async" />
-            <span class="sample-thumb-num">#${num}</span>
-          </button>
-        `;
-      }).join("");
-      sampleStrip.addEventListener("click", (e) => {
-        const btn = e.target.closest(".sample-thumb");
-        if (!btn || btn.disabled || batchRunning) return;
-        const idx = Number(btn.dataset.sampleIdx);
-        if (Number.isInteger(idx)) inspectSampleByIndex(idx);
-      });
-    }
-
-    function setActiveSampleThumb(idx) {
-      activeSampleIndex = idx;
-      if (!sampleStrip) return;
-      sampleStrip.querySelectorAll(".sample-thumb").forEach(btn => {
-        const isMatch = Number(btn.dataset.sampleIdx) === idx;
-        btn.classList.toggle("active", isMatch);
-        btn.setAttribute("aria-pressed", isMatch ? "true" : "false");
-        if (isMatch) {
-          btn.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
-        }
-      });
-    }
-
-    initSampleStrip();
-
-    /* Theme toggle (Light / Dark) */
-    const themeToggleBtn = document.getElementById("themeToggleBtn");
-    const themeIconMoon = document.getElementById("themeIconMoon");
-    const themeIconSun = document.getElementById("themeIconSun");
-
-    function applyTheme(theme) {
-      document.documentElement.setAttribute("data-theme", theme);
-      const isDark = theme === "dark";
-      themeIconMoon.style.display = isDark ? "none" : "block";
-      themeIconSun.style.display = isDark ? "block" : "none";
-      themeToggleBtn.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
-      themeToggleBtn.setAttribute("title", isDark ? "Switch to light mode" : "Switch to dark mode");
-      try { localStorage.setItem("vision_inspect_theme", theme); } catch (e) {}
-    }
-
-    const savedTheme = (() => {
-      try { return localStorage.getItem("vision_inspect_theme"); } catch (e) { return null; }
-    })();
-    applyTheme(savedTheme === "dark" ? "dark" : "light");
-
-    themeToggleBtn.addEventListener("click", () => {
-      const current = document.documentElement.getAttribute("data-theme");
-      applyTheme(current === "dark" ? "light" : "dark");
-    });
-
-    const session = {
-      inspected: 0,
-      passed: 0,
-      failed: 0,
-      totalInferMs: 0,
-      totalDefects: 0,
-      defectCounts: {},
-      history: []
-    };
-
-    /* Navigation view switching (Desktop sidebar + Mobile bottom tab bar) */
-    const VIEW_TITLES = {
-      inspect: ["PCB Quality Inspection", '<span class="mono-artifact">YOLO26s v5.0 INT8</span> · 92.3% mAP@50 · Cloudflare Edge'],
-      analytics: ["Analytics & Audit Log", "Session yield, defect Pareto, and CSV export"],
-      benchmarks: ["Model & Benchmarks", "Architecture progression and RTX 3050 Ti profiling"]
-    };
-
-    function switchView(viewId) {
-      if (viewId !== "inspect" && cameraActive) stopCamera({ restoreLast: true });
-      closeSettingsSheet();
-      document.querySelectorAll(".view-panel").forEach(el => {
-        el.classList.toggle("active", el.id === `view-${viewId}`);
-      });
-      document.querySelectorAll(".nav-item[data-view], .mobile-tab[data-view]").forEach(btn => {
-        if (btn.dataset.view === viewId) {
-          btn.setAttribute("aria-current", "page");
-        } else {
-          btn.removeAttribute("aria-current");
-        }
-      });
-      const [title, metaHtml] = VIEW_TITLES[viewId] || VIEW_TITLES.inspect;
-      document.getElementById("pageTitle").textContent = title;
-      document.getElementById("pageMeta").innerHTML = metaHtml;
-      closeDrawer();
-    }
-
-    document.querySelectorAll(".nav-item[data-view], .mobile-tab[data-view]").forEach(btn => {
-      btn.addEventListener("click", () => switchView(btn.dataset.view));
-    });
-
-    function openDrawer() {
-      sidebar.classList.add("open");
-      backdrop.classList.add("open");
-      menuBtn.setAttribute("aria-expanded", "true");
-    }
-    function closeDrawer() {
-      sidebar.classList.remove("open");
-      backdrop.classList.remove("open");
-      menuBtn.setAttribute("aria-expanded", "false");
-    }
-    menuBtn.addEventListener("click", () => {
-      sidebar.classList.contains("open") ? closeDrawer() : openDrawer();
-    });
-    document.getElementById("drawerCloseBtn").addEventListener("click", closeDrawer);
-    backdrop.addEventListener("click", closeDrawer);
-
-    /* Mobile Settings Bottom Sheet (Confidence + NMS IoU) */
-    function openSettingsSheet() {
-      thresholdSheet.classList.add("open");
-      sheetBackdrop.classList.add("open");
-      settingsSheetBtn.setAttribute("aria-expanded", "true");
-    }
-    function closeSettingsSheet() {
-      thresholdSheet.classList.remove("open");
-      sheetBackdrop.classList.remove("open");
-      settingsSheetBtn.setAttribute("aria-expanded", "false");
-    }
-    settingsSheetBtn.addEventListener("click", () => {
-      thresholdSheet.classList.contains("open") ? closeSettingsSheet() : openSettingsSheet();
-    });
-    closeSettingsSheetBtn.addEventListener("click", closeSettingsSheet);
-    sheetBackdrop.addEventListener("click", closeSettingsSheet);
-
-    /* ONNX Runtime Web initialization (WebGPU -> WASM auto-acceleration with warmup check) */
-    let activeRuntimeLabel = "ONNX WASM";
-
-    async function initOnnxEngine() {
-      const dot = document.getElementById("runtimeDot");
-      const dotMobile = document.getElementById("runtimeDotMobile");
-      const engineModeEl = document.getElementById("engineMode");
-      const engineModeMobileEl = document.getElementById("engineModeMobile");
-      const inferLabelEl = document.getElementById("inferEngineLabel");
-      try {
-        ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
-        ort.env.wasm.numThreads = 1;
-
-        let loadedSession = null;
-        let usedWebGpu = false;
-
-        if (typeof navigator !== "undefined" && navigator.gpu) {
-          try {
-            const adapter = await navigator.gpu.requestAdapter();
-            if (adapter) {
-              const gpuSession = await ort.InferenceSession.create("/models/yolo26s_int8.onnx", {
-                executionProviders: ["webgpu", "wasm"]
-              });
-              // Warmup & benchmark: only keep WebGPU if it executes natively (< 350 ms)
-              // without Dynamic INT8 CPU<->GPU copy fallback ping-pong
-              const dummy = new ort.Tensor(
-                "float32",
-                new Float32Array(1 * 3 * IMG_SIZE * IMG_SIZE),
-                [1, 3, IMG_SIZE, IMG_SIZE]
-              );
-              const feeds = {};
-              feeds[gpuSession.inputNames[0]] = dummy;
-              await gpuSession.run(feeds);
-              const tStart = performance.now();
-              const outMap = await gpuSession.run(feeds);
-              const gpuMs = performance.now() - tStart;
-              const outTensor = outMap[gpuSession.outputNames[0]];
-              if (
-                gpuMs < 350 &&
-                outTensor &&
-                outTensor.data &&
-                outTensor.data.length > 0 &&
-                Number.isFinite(outTensor.data[0])
-              ) {
-                loadedSession = gpuSession;
-                usedWebGpu = true;
-              } else {
-                console.info(`WebGPU INT8 fallback took ${gpuMs.toFixed(0)}ms; selecting faster ONNX WASM.`);
-              }
-            }
-          } catch (gpuErr) {
-            console.info("WebGPU unavailable or unsupported for INT8 op; falling back to WASM:", gpuErr);
-          }
-        }
-
-        if (!loadedSession) {
-          loadedSession = await ort.InferenceSession.create("/models/yolo26s_int8.onnx", {
-            executionProviders: ["wasm"]
-          });
-        }
-
-        ortSession = loadedSession;
-        activeRuntimeLabel = usedWebGpu ? "ONNX WebGPU" : "ONNX WASM";
-        dot.classList.add("ready");
-        if (dotMobile) dotMobile.classList.add("ready");
-        engineModeEl.textContent = activeRuntimeLabel;
-        if (engineModeMobileEl) engineModeMobileEl.textContent = activeRuntimeLabel;
-        if (inferLabelEl) inferLabelEl.textContent = activeRuntimeLabel;
-        document.getElementById("kpiFps").textContent = activeRuntimeLabel;
-        realSampleBtn.disabled = false;
-        cameraBtn.disabled = false;
-        batchSimBtn.disabled = false;
-        if (sampleStrip) {
-          sampleStrip.querySelectorAll(".sample-thumb").forEach(btn => { btn.disabled = false; });
-        }
-        placeholderMsg.className = "drop-zone-status ready";
-        placeholderMsg.innerHTML = `<span class="status-dot ready" style="margin-right:0;"></span><span>Model ready · ${activeRuntimeLabel}</span>`;
-      } catch (err) {
-        console.error(err);
-        dot.classList.add("error");
-        if (dotMobile) dotMobile.classList.add("error");
-        engineModeEl.textContent = "Load error";
-        if (engineModeMobileEl) engineModeMobileEl.textContent = "Load error";
-        placeholderMsg.className = "drop-zone-status error";
-        placeholderMsg.textContent = "Failed to initialize ONNX Runtime Web: " + err.message;
-      }
-    }
-
-    /* Offline-Capable PWA Service Worker & Install Prompt */
-    let deferredInstallPrompt = null;
-    const installPwaBtn = document.getElementById("installPwaBtn");
-    const installPwaBtnMobile = document.getElementById("installPwaBtnMobile");
-
-    function setInstallButtonsVisible(visible) {
-      const disp = visible ? "inline-flex" : "none";
-      if (installPwaBtn) installPwaBtn.style.display = disp;
-      if (installPwaBtnMobile) installPwaBtnMobile.style.display = disp;
-    }
-
-    async function triggerInstallPrompt() {
-      if (!deferredInstallPrompt) return;
-      deferredInstallPrompt.prompt();
-      await deferredInstallPrompt.userChoice;
-      deferredInstallPrompt = null;
-      setInstallButtonsVisible(false);
-    }
-
-    window.addEventListener("beforeinstallprompt", (e) => {
-      e.preventDefault();
-      deferredInstallPrompt = e;
-      setInstallButtonsVisible(true);
-    });
-
-    if (installPwaBtn) installPwaBtn.addEventListener("click", triggerInstallPrompt);
-    if (installPwaBtnMobile) installPwaBtnMobile.addEventListener("click", triggerInstallPrompt);
-
-    window.addEventListener("appinstalled", () => {
-      deferredInstallPrompt = null;
-      setInstallButtonsVisible(false);
-    });
-
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("/sw.js").catch(() => {});
-      });
-    }
-
-    function preprocessLetterbox(img) {
-      const origW = img.videoWidth || img.naturalWidth || img.width;
-      const origH = img.videoHeight || img.naturalHeight || img.height;
-      const scale = Math.min(IMG_SIZE / origW, IMG_SIZE / origH);
-      const newW = Math.round(origW * scale);
-      const newH = Math.round(origH * scale);
-      const padW = (IMG_SIZE - newW) / 2;
-      const padH = (IMG_SIZE - newH) / 2;
-
-      const off = document.createElement("canvas");
-      off.width = IMG_SIZE;
-      off.height = IMG_SIZE;
-      const ctx = off.getContext("2d");
-      ctx.fillStyle = "rgb(114, 114, 114)";
-      ctx.fillRect(0, 0, IMG_SIZE, IMG_SIZE);
-      ctx.drawImage(img, Math.round(padW), Math.round(padH), newW, newH);
-
-      const pixels = ctx.getImageData(0, 0, IMG_SIZE, IMG_SIZE).data;
-      const area = IMG_SIZE * IMG_SIZE;
-      const floatData = new Float32Array(3 * area);
-      for (let i = 0; i < area; i++) {
-        const idx = i * 4;
-        floatData[i] = pixels[idx] / 255.0;
-        floatData[area + i] = pixels[idx + 1] / 255.0;
-        floatData[2 * area + i] = pixels[idx + 2] / 255.0;
-      }
-      const tensor = new ort.Tensor("float32", floatData, [1, 3, IMG_SIZE, IMG_SIZE]);
-      return { tensor, scale, padW, padH, origW, origH };
-    }
-
-    function computeIoU(a, b) {
-      const xx1 = Math.max(a[0], b[0]);
-      const yy1 = Math.max(a[1], b[1]);
-      const xx2 = Math.min(a[2], b[2]);
-      const yy2 = Math.min(a[3], b[3]);
-      const inter = Math.max(0, xx2 - xx1) * Math.max(0, yy2 - yy1);
-      const areaA = Math.max(0, a[2] - a[0]) * Math.max(0, a[3] - a[1]);
-      const areaB = Math.max(0, b[2] - b[0]) * Math.max(0, b[3] - b[1]);
-      return inter / Math.max(areaA + areaB - inter, 1e-6);
-    }
-
-    function postprocessYolo(outputTensor, meta, confThresh, iouThresh) {
-      const data = outputTensor.data;
-      const dims = outputTensor.dims;
-      const features = dims[1];
-      const numAnchors = dims[2];
-      const numClasses = features - 4;
-
-      const candidates = [];
-      for (let i = 0; i < numAnchors; i++) {
-        let bestCls = 0;
-        let bestScore = 0;
-        for (let c = 0; c < numClasses; c++) {
-          const score = data[(4 + c) * numAnchors + i];
-          if (score > bestScore) {
-            bestScore = score;
-            bestCls = c;
-          }
-        }
-        if (bestScore < confThresh) continue;
-
-        const cx = data[i];
-        const cy = data[numAnchors + i];
-        const bw = data[2 * numAnchors + i];
-        const bh = data[3 * numAnchors + i];
-
-        const x1 = Math.max(0, Math.min(meta.origW, (cx - bw / 2 - meta.padW) / meta.scale));
-        const y1 = Math.max(0, Math.min(meta.origH, (cy - bh / 2 - meta.padH) / meta.scale));
-        const x2 = Math.max(0, Math.min(meta.origW, (cx + bw / 2 - meta.padW) / meta.scale));
-        const y2 = Math.max(0, Math.min(meta.origH, (cy + bh / 2 - meta.padH) / meta.scale));
-
-        candidates.push({
-          class_id: bestCls,
-          class_name: CLASSES[bestCls] || `class_${bestCls}`,
-          confidence: bestScore,
-          bbox: [x1, y1, x2, y2]
-        });
-      }
-
-      candidates.sort((a, b) => b.confidence - a.confidence);
-      const kept = [];
-      const suppressed = new Uint8Array(candidates.length);
-      for (let i = 0; i < candidates.length; i++) {
-        if (suppressed[i]) continue;
-        kept.push(candidates[i]);
-        for (let j = i + 1; j < candidates.length; j++) {
-          if (suppressed[j] || candidates[j].class_id !== candidates[i].class_id) continue;
-          if (computeIoU(candidates[i].bbox, candidates[j].bbox) > iouThresh) {
-            suppressed[j] = 1;
-          }
-        }
-      }
-      return kept;
-    }
-
-    function drawDetections(ctx, w, h, detections) {
-      const scaleStroke = Math.max(2, Math.round(Math.min(w, h) / 250));
-      const fontSize = Math.max(12, Math.round(Math.min(w, h) / 40));
-      ctx.font = `600 ${fontSize}px Inter, -apple-system, sans-serif`;
-
-      const placedLabels = [];
-      for (const det of detections) {
-        const [x1, y1, x2, y2] = det.bbox;
-        const color = CLASS_COLORS[det.class_name] || "#0f62fe";
-        ctx.strokeStyle = color;
-        ctx.lineWidth = scaleStroke;
-        ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
-
-        const label = `${det.class_name} ${(det.confidence * 100).toFixed(0)}%`;
-        const tw = ctx.measureText(label).width;
-        const lw = tw + 10;
-        const th = fontSize + 7;
-        const lx = Math.max(0, Math.min(x1, w - lw));
-        let ly = Math.max(th, y1);
-
-        for (let attempt = 0; attempt < 4; attempt++) {
-          const hit = placedLabels.find(
-            b => lx < b.x2 + 2 && lx + lw > b.x1 - 2 && (ly - th) < b.y2 + 2 && ly > b.y1 - 2
-          );
-          if (!hit) break;
-          ly = hit.y2 + th + 2;
-          if (ly > h) {
-            ly = Math.max(th, y2 + th);
-            if (ly > h) ly = h;
-            break;
-          }
-        }
-        placedLabels.push({ x1: lx, y1: ly - th, x2: lx + lw, y2: ly });
-
-        ctx.fillStyle = color;
-        ctx.fillRect(lx, ly - th, lw, th);
-        ctx.fillStyle = "#ffffff";
-        ctx.fillText(label, lx + 5, ly - 5);
-      }
-    }
-
-    function drawInspectionCanvas(img, result, rawOnly = false) {
-      const w = img.naturalWidth || img.width;
-      const h = img.naturalHeight || img.height;
-      outputCanvas.width = w;
-      outputCanvas.height = h;
-      outputCanvas.style.display = "block";
-      dropZone.style.display = "none";
-      viewportCard.classList.add("has-board");
-
-      const ctx = outputCanvas.getContext("2d");
-      ctx.drawImage(img, 0, 0, w, h);
-      if (rawOnly || !result) return;
-      drawDetections(ctx, w, h, result.detections);
-    }
-
-    function drawLiveOverlay(w, h, detections) {
-      if (liveOverlayCanvas.width !== w || liveOverlayCanvas.height !== h) {
-        liveOverlayCanvas.width = w;
-        liveOverlayCanvas.height = h;
-      }
-      const ctx = liveOverlayCanvas.getContext("2d");
-      ctx.clearRect(0, 0, w, h);
-      if (detections && detections.length) {
-        drawDetections(ctx, w, h, detections);
-      }
-    }
-
-    function renderParetoMarkup(sortedClasses) {
-      if (!sortedClasses.length) {
-        return "Run a single inspection or click Run 30-board batch to populate defect distribution.";
-      }
-      const maxVal = sortedClasses[0][1];
-      return `<div class="pareto-list">${sortedClasses.map(([cls, cnt]) => {
-        const color = CLASS_COLORS[cls] || "#0f62fe";
-        return `
-        <div class="pareto-item">
-          <span class="pareto-name"><span class="swatch" style="background:${color}"></span><span class="pareto-name-text">${cls}</span></span>
-          <div class="pareto-bar-bg"><div class="pareto-bar-fill" style="width:${Math.max(6, (cnt / maxVal) * 100)}%; background:${color};"></div></div>
-          <span class="pareto-count">${cnt}</span>
         </div>
-      `;
-      }).join("")}</div>`;
-    }
+      </section>
 
-    function renderSessionAnalytics() {
-      document.getElementById("kpiTotal").textContent = session.inspected;
-      document.getElementById("kpiPassFail").textContent = `${session.passed} passed · ${session.failed} failed`;
-      const kpiYieldEl = document.getElementById("kpiYield");
-      const kpiLatencyEl = document.getElementById("kpiLatency");
-      if (session.inspected) {
-        kpiYieldEl.textContent = `${((session.passed / session.inspected) * 100).toFixed(1)}%`;
-        const avg = session.totalInferMs / session.inspected;
-        kpiLatencyEl.textContent = `${avg.toFixed(1)} ms`;
-        document.getElementById("kpiFps").textContent = `Effective: ${(1000 / Math.max(avg, 0.1)).toFixed(1)} FPS`;
-      } else {
-        kpiYieldEl.innerHTML = SKELETON_LG;
-        kpiLatencyEl.innerHTML = SKELETON_LG;
-        document.getElementById("kpiFps").textContent = ortSession ? activeRuntimeLabel : "ONNX Runtime Web";
-      }
+      <!-- View 3: Model & Hardware Benchmarks -->
+      <section class="view-panel" id="view-benchmarks" aria-label="Model and benchmarks">
+        <!-- Mobile Runtime & Artifact Info Card -->
+        <div class="card mobile-sys-card" aria-label="Edge runtime and artifact details">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Inspection model</div>
+              <div class="card-subtitle">Local browser inference status</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="sys-row">
+              <span>Runtime</span>
+              <span class="sys-val"
+                ><span class="status-dot" id="runtimeDotMobile"></span
+                ><span id="engineModeMobile">Loading...</span></span
+              >
+            </div>
+            <div class="sys-row">
+              <span>Model</span>
+              <span class="sys-val sys-val-mono">YOLO26s v5.0 INT8</span>
+            </div>
+            <div class="sys-row">
+              <span>Artifact</span>
+              <span class="sys-val sys-val-mono">9.51 MB ONNX</span>
+            </div>
+            <button
+              class="btn btn-secondary btn-sm"
+              id="installPwaBtnMobile"
+              style="display: none; width: 100%; margin: 8px 0 4px"
+            >
+              Install app
+            </button>
+            <div class="mobile-sys-links">
+              <a href="/api/health" target="_blank" rel="noopener">Health API</a>
+              <a href="/api/model/info" target="_blank" rel="noopener">Model JSON</a>
+              <a
+                href="https://github.com/Haz1624/pcb-defect-detection"
+                target="_blank"
+                rel="noopener"
+                >GitHub</a
+              >
+            </div>
+          </div>
+        </div>
 
-      document.getElementById("kpiDefects").textContent = session.totalDefects;
-      const sortedClasses = Object.entries(session.defectCounts).sort((a, b) => b[1] - a[1]);
-      document.getElementById("kpiTopDefect").textContent = sortedClasses.length
-        ? `Top class: ${sortedClasses[0][0]} (${sortedClasses[0][1]})`
-        : "Top class: none";
+        <div class="spec-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Model progression</div>
+                <div class="card-subtitle">Evaluated on 687 unseen real PCB validation boards</div>
+              </div>
+            </div>
+            <div class="card-body" style="padding: 0">
+              <div class="table-wrap table-wrap-unbounded">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Release</th>
+                      <th>Architecture</th>
+                      <th>Dataset</th>
+                      <th>Precision</th>
+                      <th>Recall</th>
+                      <th>mAP@50</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td class="td-artifact">v2.0</td>
+                      <td>YOLO11n (2.6M)</td>
+                      <td>189 real PCBs</td>
+                      <td>79.1%</td>
+                      <td>48.4%</td>
+                      <td>50.2%</td>
+                    </tr>
+                    <tr>
+                      <td class="td-artifact">v3.0</td>
+                      <td>YOLO11n (2.6M)</td>
+                      <td>5,209 real PCBs</td>
+                      <td>68.2%</td>
+                      <td>71.0%</td>
+                      <td>71.1%</td>
+                    </tr>
+                    <tr>
+                      <td class="td-artifact">v4.0</td>
+                      <td>YOLO26s (9.5M)</td>
+                      <td>5,209 real PCBs</td>
+                      <td>74.8%</td>
+                      <td>78.5%</td>
+                      <td>81.2%</td>
+                    </tr>
+                    <tr>
+                      <td class="td-artifact td-strong">v5.0</td>
+                      <td class="td-strong">YOLO26s (9.5M)</td>
+                      <td class="td-strong">3-dataset clean + balanced</td>
+                      <td class="td-strong">91.4%</td>
+                      <td class="td-strong">85.9%</td>
+                      <td class="td-strong">92.3%</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
 
-      const paretoHtml = renderParetoMarkup(sortedClasses);
-      document.getElementById("paretoChart").innerHTML = paretoHtml;
-      document.getElementById("paretoChartFull").innerHTML = paretoHtml;
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Hardware inference benchmarks</div>
+                <div class="card-subtitle">
+                  <span class="mono-artifact">YOLO26s</span> · 640x640 · RTX 3050 Ti &amp; 16-core
+                  Intel CPU
+                </div>
+              </div>
+            </div>
+            <div class="card-body" style="padding: 0">
+              <div class="table-wrap table-wrap-unbounded">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Runtime</th>
+                      <th>Artifact</th>
+                      <th>Size</th>
+                      <th>p95</th>
+                      <th>FPS</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td class="td-strong">PyTorch CUDA</td>
+                      <td class="td-artifact">best.pt</td>
+                      <td>19.38 MB</td>
+                      <td>13.3 ms</td>
+                      <td class="td-strong">79.6</td>
+                    </tr>
+                    <tr>
+                      <td class="td-strong">ONNX CPU (FP32)</td>
+                      <td class="td-artifact">best_fp32.onnx</td>
+                      <td>36.40 MB</td>
+                      <td>66.1 ms</td>
+                      <td class="td-strong">16.6</td>
+                    </tr>
+                    <tr>
+                      <td>PyTorch CPU</td>
+                      <td class="td-artifact">best.pt</td>
+                      <td>19.38 MB</td>
+                      <td>85.0 ms</td>
+                      <td>12.8</td>
+                    </tr>
+                    <tr>
+                      <td class="td-strong">ONNX INT8 (Edge)</td>
+                      <td class="td-artifact">yolo26s_int8.onnx</td>
+                      <td class="td-strong">9.51 MB</td>
+                      <td>106.0 ms</td>
+                      <td>10.3</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
 
-      const hasHistory = session.history.length > 0;
-      exportCsvBtn.disabled = !hasHistory;
-      exportCsvBtn2.disabled = !hasHistory;
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">
+                Per-class validation accuracy (<span class="mono-artifact">YOLO26s v5.0</span>)
+              </div>
+              <div class="card-subtitle">
+                Evaluated on 687 unseen real validation boards (734 labeled defects)
+              </div>
+            </div>
+          </div>
+          <div class="card-body" style="padding: 0">
+            <div class="table-wrap table-wrap-unbounded">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Defect class</th>
+                    <th>Precision</th>
+                    <th>Recall</th>
+                    <th>mAP@50</th>
+                    <th>mAP@50-95</th>
+                    <th>Val instances</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="td-strong">shifted component</td>
+                    <td>100.0%</td>
+                    <td>96.5%</td>
+                    <td class="td-strong">99.7%</td>
+                    <td>74.7%</td>
+                    <td>31</td>
+                  </tr>
+                  <tr>
+                    <td class="td-strong">insufficient solder</td>
+                    <td>94.5%</td>
+                    <td>96.8%</td>
+                    <td class="td-strong">97.3%</td>
+                    <td>60.6%</td>
+                    <td>187</td>
+                  </tr>
+                  <tr>
+                    <td class="td-strong">solder void</td>
+                    <td>89.0%</td>
+                    <td>95.2%</td>
+                    <td class="td-strong">97.2%</td>
+                    <td>64.3%</td>
+                    <td>104</td>
+                  </tr>
+                  <tr>
+                    <td class="td-strong">physical damage</td>
+                    <td>86.9%</td>
+                    <td>86.7%</td>
+                    <td class="td-strong">96.9%</td>
+                    <td>47.1%</td>
+                    <td>15</td>
+                  </tr>
+                  <tr>
+                    <td class="td-strong">missing component</td>
+                    <td>100.0%</td>
+                    <td>86.8%</td>
+                    <td class="td-strong">95.0%</td>
+                    <td>67.4%</td>
+                    <td>74</td>
+                  </tr>
+                  <tr>
+                    <td class="td-strong">solder bridge</td>
+                    <td>93.9%</td>
+                    <td>83.4%</td>
+                    <td class="td-strong">91.1%</td>
+                    <td>55.0%</td>
+                    <td>181</td>
+                  </tr>
+                  <tr>
+                    <td class="td-strong">excess solder</td>
+                    <td>97.0%</td>
+                    <td>80.2%</td>
+                    <td class="td-strong">90.0%</td>
+                    <td>48.6%</td>
+                    <td>111</td>
+                  </tr>
+                  <tr>
+                    <td>burn</td>
+                    <td>70.2%</td>
+                    <td>61.3%</td>
+                    <td class="td-strong">70.8%</td>
+                    <td>53.8%</td>
+                    <td>31</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <footer class="wrap photo-credit">
+          <a href="https://commons.wikimedia.org/wiki/File:Raspberry_Pi_Pico_oblique.jpg"
+            >Raspberry Pi Pico photo</a
+          >
+          by Phiarc · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> ·
+          Cropped for display
+        </footer>
+      </section>
+    </main>
+    <dialog id="thresholdSheet" aria-labelledby="settingsTitle">
+      <div class="card-header">
+        <h2 id="settingsTitle">Detection settings</h2>
+        <button class="round" id="closeSettingsSheetBtn" aria-label="Close settings">
+          <svg class="icon" aria-hidden="true"><use href="#i-x" /></svg>
+        </button>
+      </div>
+      <div class="threshold-row">
+        <div class="control-field">
+          <label for="confSlider">
+            <span>Confidence threshold</span>
+            <span class="slider-val" id="confVal">0.30</span>
+          </label>
+          <input type="range" id="confSlider" min="0.10" max="0.90" step="0.05" value="0.30" />
+        </div>
+        <div class="control-field">
+          <label for="iouSlider">
+            <span>NMS IoU threshold</span>
+            <span class="slider-val" id="iouVal">0.45</span>
+          </label>
+          <input type="range" id="iouSlider" min="0.10" max="0.90" step="0.05" value="0.45" />
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button id="defaults" class="text-action">Restore defaults</button
+        ><button class="btn primary" id="done">Done</button>
+      </div>
+    </dialog>
+    <dialog id="confirmReset" aria-labelledby="resetTitle">
+      <h2 id="resetTitle">Reset session?</h2>
+      <p>
+        This clears the current board, results and inspection history. Export a CSV first to keep
+        your records.
+      </p>
+      <form method="dialog" class="dialog-actions">
+        <button class="btn btn-secondary" value="cancel">Cancel</button
+        ><button class="btn primary" value="reset">Reset session</button>
+      </form>
+    </dialog>
+    <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-      if (!hasHistory) {
-        document.getElementById("historyTable").innerHTML =
-          `<tr class="empty-row"><td colspan="5" class="empty-cell">No boards inspected in this session yet.</td></tr>`;
-        document.getElementById("historyTableFull").innerHTML =
-          `<tr class="empty-row"><td colspan="6" class="empty-cell">No boards inspected yet.</td></tr>`;
-      } else {
-        document.getElementById("historyTable").innerHTML = session.history.slice(0, 15).map(h => `
-          <tr>
-            <td class="td-num col-hide-sm" data-label="Time">${h.time}</td>
-            <td class="td-strong" data-label="Board">${h.board}</td>
-            <td data-label="Status"><span class="status-badge status-badge-sm ${h.qa}">${h.qa}</span></td>
-            <td data-label="Defects">${h.defects}</td>
-            <td class="td-num" data-label="Inference">${h.inferMs} ms</td>
-          </tr>
-        `).join("");
-
-        document.getElementById("historyTableFull").innerHTML = session.history.map(h => `
-          <tr>
-            <td class="td-num" data-label="Time">${h.time}</td>
-            <td class="td-strong" data-label="Board">${h.board}</td>
-            <td data-label="Status"><span class="status-badge status-badge-sm ${h.qa}">${h.qa}</span></td>
-            <td data-label="Defects">${h.defects}</td>
-            <td class="td-num" data-label="Classes">${h.classes || "none"}</td>
-            <td class="td-num" data-label="Inference">${h.inferMs} ms</td>
-          </tr>
-        `).join("");
-      }
-    }
-
-    function runInferenceSerialized(source) {
-      const task = inFlightInference.then(async () => {
-        if (!ortSession) return null;
-        const confThresh = Number(confSlider.value);
-        const iouThresh = Number(iouSlider.value);
-
-        const t0 = performance.now();
-        const meta = preprocessLetterbox(source);
-        const t1 = performance.now();
-
-        const feeds = {};
-        feeds[ortSession.inputNames[0]] = meta.tensor;
-        const outMap = await ortSession.run(feeds);
-        const t2 = performance.now();
-
-        const detections = postprocessYolo(outMap[ortSession.outputNames[0]], meta, confThresh, iouThresh);
-        const t3 = performance.now();
-
-        const preMs = Number((t1 - t0).toFixed(1));
-        const infMs = Number((t2 - t1).toFixed(1));
-        const postMs = Number((t3 - t2).toFixed(1));
-        const totalMs = Number((t3 - t0).toFixed(1));
-
-        const criticalFound = [...new Set(detections.map(d => d.class_name).filter(c => CRITICAL_CLASSES.has(c)))];
-        const qaStatus = detections.length > 0 ? "FAIL" : "PASS";
-        return {
-          qa_status: qaStatus,
-          critical_defects: criticalFound,
-          detections,
-          preprocess_ms: preMs,
-          inference_ms: infMs,
-          postprocess_ms: postMs,
-          total_ms: totalMs,
-          width: meta.origW,
-          height: meta.origH
-        };
-      });
-      inFlightInference = task.catch(() => null);
-      return task;
-    }
-
-    function resetQaReport() {
-      qaGateBanner.className = "qa-gate-banner";
-      qaBadge.className = "status-badge qa-gate-badge";
-      qaBadge.textContent = "READY";
-      document.getElementById("verdictSub").textContent = "Select a sample board or upload a PCB photo";
-      document.getElementById("e2eMs").innerHTML = SKELETON_SM;
-      document.getElementById("preMs").innerHTML = SKELETON_SM;
-      document.getElementById("inferMs").innerHTML = SKELETON_SM;
-      document.getElementById("postMs").innerHTML = SKELETON_SM;
-      document.getElementById("defectCount").textContent = "0 found";
-      document.getElementById("detTable").innerHTML =
-        `<tr class="empty-row"><td colspan="3" class="empty-cell">No detections yet.</td></tr>`;
-    }
-
-    function renderQaReport(result, filename) {
-      document.getElementById("currentBoardName").textContent = filename;
-      const detections = result.detections;
-      const topConf = detections.length
-        ? Math.max(...detections.map(d => d.confidence)) * 100
-        : 100;
-
-      qaGateBanner.className = `qa-gate-banner ${result.qa_status}`;
-      qaBadge.className = `status-badge qa-gate-badge ${result.qa_status}`;
-      qaBadge.textContent = result.qa_status === "FAIL"
-        ? `FAIL · ${topConf.toFixed(1)}%`
-        : "PASS · 100%";
-
-      document.getElementById("verdictSub").textContent = result.critical_defects.length
-        ? `Critical defect flagged: ${result.critical_defects.join(", ")}`
-        : (result.qa_status === "PASS"
-          ? "0 defects · Board passed all inspection rules"
-          : `${detections.length} non-critical defect${detections.length === 1 ? "" : "s"} detected`);
-
-      const preMs = result.preprocess_ms;
-      const infMs = result.inference_ms;
-      const postMs = result.postprocess_ms;
-      const totalMs = result.total_ms;
-      const pipeSum = Math.max(preMs + infMs + postMs, 0.1);
-      document.getElementById("preMs").textContent = `${preMs} ms`;
-      document.getElementById("inferMs").textContent = `${infMs} ms`;
-      document.getElementById("postMs").textContent = `${postMs} ms`;
-      document.getElementById("e2eMs").textContent = `${totalMs} ms total`;
-      document.getElementById("barPre").style.width = `${Math.max(4, (preMs / pipeSum) * 100)}%`;
-      document.getElementById("barInf").style.width = `${Math.max(10, (infMs / pipeSum) * 100)}%`;
-      document.getElementById("barPost").style.width = `${Math.max(4, (postMs / pipeSum) * 100)}%`;
-
-      document.getElementById("defectCount").textContent = `${detections.length} found`;
-      const tbody = document.getElementById("detTable");
-      if (!detections.length) {
-        tbody.innerHTML = `<tr class="empty-row"><td colspan="3" class="empty-cell" style="color:var(--pass);">No defects detected.</td></tr>`;
-      } else {
-        tbody.innerHTML = detections.map(d => {
-          const color = CLASS_COLORS[d.class_name] || "#0f62fe";
-          return `
-            <tr class="anomaly-row" style="--row-accent:${color}">
-              <td class="td-strong" data-label="Defect class"><span class="class-cell"><span class="swatch" style="background:${color}"></span><span>${d.class_name}</span></span></td>
-              <td class="td-nowrap" data-label="Confidence">${(d.confidence * 100).toFixed(1)}%</td>
-              <td class="td-num" data-label="Box (px)">[${d.bbox.map(v => Math.round(v)).join(",")}]</td>
-            </tr>
-          `;
-        }).join("");
-      }
-    }
-
-    async function inspectImage(img, filename, opts = { recordHistory: true, showToast: true }) {
-      if (!ortSession) return null;
-      if (cameraActive) stopCamera({ restoreLast: false });
-      lastImage = img;
-      lastFilename = filename;
-      showingRaw = false;
-
-      const result = await runInferenceSerialized(img);
-      if (!result) return null;
-      lastResult = result;
-
-      drawInspectionCanvas(img, result, false);
-      setOverlayToggleEnabled(true, "Toggle Annotated / Raw (A)");
-      segAnnotated.classList.add("active");
-      segRaw.classList.remove("active");
-      renderQaReport(result, filename);
-
-      if (opts.recordHistory !== false) {
-        session.inspected += 1;
-        if (result.qa_status === "PASS") session.passed += 1; else session.failed += 1;
-        session.totalInferMs += result.inference_ms;
-        session.totalDefects += result.detections.length;
-        for (const d of result.detections) {
-          session.defectCounts[d.class_name] = (session.defectCounts[d.class_name] || 0) + 1;
-        }
-        session.history.unshift({
-          time: new Date().toLocaleTimeString(),
-          board: filename,
-          qa: result.qa_status,
-          defects: result.detections.length,
-          classes: [...new Set(result.detections.map(d => d.class_name))].join("; "),
-          inferMs: result.inference_ms,
-          totalMs: result.total_ms
-        });
-        renderSessionAnalytics();
-      }
-      if (opts.showToast !== false && opts.recordHistory !== false) {
-        const cnt = result.detections.length;
-        showToast(
-          `${filename} · ${result.qa_status}`,
-          `${cnt} defect${cnt === 1 ? "" : "s"} · ${result.total_ms} ms total`,
-          result.qa_status
-        );
-      }
-      return result;
-    }
-
-    /* Live Camera & Capture Inspection */
-    async function openCamera(preferredFacing = facingMode) {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        outputCanvas.style.display = "none";
-        dropZone.style.display = "flex";
-        viewportCard.classList.remove("has-board");
-        placeholderMsg.className = "drop-zone-status error";
-        placeholderMsg.textContent = "Camera unavailable: requires HTTPS (or localhost) and a supported browser.";
-        return;
-      }
-
-      stopCamera({ restoreLast: false });
-      facingMode = preferredFacing;
-
-      try {
-        let stream;
-        try {
-          stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 960 } },
-            audio: false
-          });
-        } catch (err) {
-          if (err && (err.name === "OverconstrainedError" || err.name === "NotFoundError")) {
-            stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-          } else {
-            throw err;
-          }
-        }
-
-        cameraStream = stream;
-        cameraActive = true;
-        cameraVideo.srcObject = stream;
-        await cameraVideo.play();
-
-        outputCanvas.style.display = "none";
-        dropZone.style.display = "none";
-        viewportCard.classList.add("has-board");
-        cameraVideo.style.display = "block";
-        liveOverlayCanvas.style.display = "block";
-        drawLiveOverlay(cameraVideo.videoWidth || 640, cameraVideo.videoHeight || 480, []);
-        cameraBar.classList.add("open");
-        cameraPill.classList.add("visible");
-        cameraPill.classList.remove("scanning");
-        cameraPillText.textContent = "Camera ready";
-        setOverlayToggleEnabled(false, "Capture a frame first");
-        document.getElementById("currentBoardName").textContent =
-          `Live camera (${facingMode === "environment" ? "rear" : "front"})`;
-      } catch (err) {
-        stopCamera({ restoreLast: false });
-        outputCanvas.style.display = "none";
-        dropZone.style.display = "flex";
-        viewportCard.classList.remove("has-board");
-        placeholderMsg.className = "drop-zone-status error";
-        const msg = err && err.name === "NotAllowedError"
-          ? "Camera permission denied. Allow camera access in browser settings."
-          : err && err.name === "NotFoundError"
-            ? "No camera detected. Connect a webcam or upload a PCB photo."
-            : `Unable to open camera: ${err && err.message ? err.message : "unknown error"}`;
-        placeholderMsg.textContent = msg;
-      }
-    }
-
-    function stopLiveScan() {
-      liveScanning = false;
-      liveScanBtn.textContent = "Live scan";
-      liveScanBtn.classList.remove("btn-active-scan");
-      cameraPill.classList.remove("scanning");
-      if (cameraActive) {
-        cameraPillText.textContent = "Camera ready";
-        const ctx = liveOverlayCanvas.getContext("2d");
-        ctx.clearRect(0, 0, liveOverlayCanvas.width, liveOverlayCanvas.height);
-      }
-    }
-
-    function stopCamera(opts = { restoreLast: true }) {
-      stopLiveScan();
-      cameraActive = false;
-      if (cameraStream) {
-        cameraStream.getTracks().forEach(t => t.stop());
-        cameraStream = null;
-      }
-      cameraVideo.pause();
-      cameraVideo.srcObject = null;
-      cameraVideo.style.display = "none";
-      liveOverlayCanvas.style.display = "none";
-      cameraBar.classList.remove("open");
-      cameraPill.classList.remove("visible", "scanning");
-
-      if (opts.restoreLast) {
-        if (lastImage && lastResult) {
-          drawInspectionCanvas(lastImage, lastResult, showingRaw);
-          setOverlayToggleEnabled(true, "Toggle Annotated / Raw (A)");
-          document.getElementById("currentBoardName").textContent = lastFilename;
-        } else {
-          dropZone.style.display = "flex";
-          viewportCard.classList.remove("has-board");
-          setOverlayToggleEnabled(false, "Load a board first");
-          document.getElementById("currentBoardName").textContent = "No board selected";
-        }
-      }
-    }
-
-    async function liveScanLoop() {
-      while (liveScanning && cameraActive) {
-        if (cameraVideo.readyState >= 2 && cameraVideo.videoWidth > 0) {
-          const result = await runInferenceSerialized(cameraVideo);
-          if (!liveScanning || !cameraActive) break;
-          if (result) {
-            drawLiveOverlay(result.width, result.height, result.detections);
-            renderQaReport(result, "live_camera_feed");
-            const fps = (1000 / Math.max(result.total_ms, 1)).toFixed(1);
-            cameraPillText.textContent = `Live · ${fps} FPS · ${result.qa_status} (${result.detections.length})`;
-          }
-        }
-        await new Promise(r => setTimeout(r, 40));
-      }
-    }
-
-    async function captureAndInspect() {
-      if (!cameraActive || cameraVideo.readyState < 2 || !cameraVideo.videoWidth) return;
-      stopLiveScan();
-      await inFlightInference;
-
-      const snap = document.createElement("canvas");
-      snap.width = cameraVideo.videoWidth;
-      snap.height = cameraVideo.videoHeight;
-      snap.getContext("2d").drawImage(cameraVideo, 0, 0, snap.width, snap.height);
-
-      const now = new Date();
-      const stamp = `${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}${String(now.getSeconds()).padStart(2, "0")}`;
-      const fname = `camera_pcb_${stamp}.jpg`;
-      setActiveSampleThumb(-1);
-      await inspectImage(snap, fname, { recordHistory: true, showToast: true });
-    }
-
-    cameraBtn.addEventListener("click", () => {
-      if (cameraActive) {
-        stopCamera({ restoreLast: true });
-      } else {
-        openCamera(facingMode);
-      }
-    });
-    captureBtn.addEventListener("click", captureAndInspect);
-    liveScanBtn.addEventListener("click", () => {
-      if (!cameraActive) return;
-      if (liveScanning) {
-        stopLiveScan();
-      } else {
-        liveScanning = true;
-        liveScanBtn.textContent = "Stop live";
-        liveScanBtn.classList.add("btn-active-scan");
-        cameraPill.classList.add("scanning");
-        cameraPillText.textContent = "Live scanning...";
-        liveScanLoop();
-      }
-    });
-    flipCameraBtn.addEventListener("click", () => {
-      if (!cameraActive) return;
-      openCamera(facingMode === "environment" ? "user" : "environment");
-    });
-    closeCameraBtn.addEventListener("click", () => stopCamera({ restoreLast: true }));
-    window.addEventListener("pagehide", () => stopCamera({ restoreLast: false }));
-    window.addEventListener("beforeunload", () => stopCamera({ restoreLast: false }));
-
-    function loadImageFromUrl(url) {
-      return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.crossOrigin = "anonymous";
-        img.onload = () => resolve(img);
-        img.onerror = reject;
-        img.src = url;
-      });
-    }
-
-    function scheduleReinspect() {
-      if (cameraActive || !lastImage || !ortSession) return;
-      clearTimeout(sliderTimer);
-      sliderTimer = setTimeout(() => {
-        inspectImage(lastImage, lastFilename, { recordHistory: false, showToast: false });
-      }, 160);
-    }
-
-    confSlider.addEventListener("input", () => {
-      confVal.textContent = Number(confSlider.value).toFixed(2);
-      scheduleReinspect();
-    });
-    iouSlider.addEventListener("input", () => {
-      iouVal.textContent = Number(iouSlider.value).toFixed(2);
-      scheduleReinspect();
-    });
-
-    function setOverlayMode(raw) {
-      if (!lastImage || cameraActive) return;
-      showingRaw = raw;
-      segAnnotated.classList.toggle("active", !raw);
-      segRaw.classList.toggle("active", raw);
-      drawInspectionCanvas(lastImage, lastResult, raw);
-    }
-
-    segAnnotated.addEventListener("click", () => setOverlayMode(false));
-    segRaw.addEventListener("click", () => setOverlayMode(true));
-
-    function resetSession() {
-      session.inspected = 0;
-      session.passed = 0;
-      session.failed = 0;
-      session.totalInferMs = 0;
-      session.totalDefects = 0;
-      session.defectCounts = {};
-      session.history = [];
-      lastImage = null;
-      lastResult = null;
-      showingRaw = false;
-      setActiveSampleThumb(-1);
-      if (cameraActive) stopCamera({ restoreLast: false });
-      outputCanvas.style.display = "none";
-      dropZone.style.display = "flex";
-      viewportCard.classList.remove("has-board");
-      document.getElementById("currentBoardName").textContent = "No board selected";
-      setOverlayToggleEnabled(false, "Load a board first");
-      resetQaReport();
-      renderSessionAnalytics();
-    }
-    document.getElementById("resetStatsBtn").addEventListener("click", resetSession);
-    document.getElementById("resetStatsBtn2").addEventListener("click", resetSession);
-
-    function exportCsv() {
-      if (!session.history.length) return;
-      const header = ["timestamp", "board", "qa_status", "defect_count", "classes", "inference_ms", "total_ms"];
-      const rows = session.history.map(h => [
-        h.time, h.board, h.qa, h.defects, `"${h.classes}"`, h.inferMs, h.totalMs
-      ].join(","));
-      const csv = [header.join(","), ...rows].join("\n");
-      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `vision_inspect_qa_report_${Date.now()}.csv`;
-      a.click();
-    }
-    exportCsvBtn.addEventListener("click", exportCsv);
-    exportCsvBtn2.addEventListener("click", exportCsv);
-
-    async function handleUploadedFile(file) {
-      if (!file) return;
-      if (!ortSession) {
-        showToast("Model loading", "Please wait for ONNX Runtime Web to initialize.");
-        return;
-      }
-      if (cameraActive) stopCamera({ restoreLast: false });
-      switchView("inspect");
-      setActiveSampleThumb(-1);
-      const url = URL.createObjectURL(file);
-      try {
-        const img = await loadImageFromUrl(url);
-        await inspectImage(img, file.name, { recordHistory: true, showToast: true });
-      } finally {
-        URL.revokeObjectURL(url);
-      }
-    }
-
-    fileInput.addEventListener("change", async (e) => {
-      const file = e.target.files[0];
-      await handleUploadedFile(file);
-      e.target.value = "";
-    });
-
-    /* Interactive Drop Zone click & drag-and-drop */
-    dropZone.addEventListener("click", () => fileInput.click());
-    dropZone.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        fileInput.click();
-      }
-    });
-
-    function onDragEnterOver(e) {
-      e.preventDefault();
-      e.stopPropagation();
-      dropZone.classList.add("dragover");
-      viewportFrame.classList.add("dragover");
-    }
-    function onDragLeave(e) {
-      if (!viewportFrame.contains(e.relatedTarget)) {
-        dropZone.classList.remove("dragover");
-        viewportFrame.classList.remove("dragover");
-      }
-    }
-    async function onDropFile(e) {
-      e.preventDefault();
-      e.stopPropagation();
-      dropZone.classList.remove("dragover");
-      viewportFrame.classList.remove("dragover");
-      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      if (file && file.type.startsWith("image/")) {
-        await handleUploadedFile(file);
-      }
-    }
-    viewportFrame.addEventListener("dragenter", onDragEnterOver);
-    viewportFrame.addEventListener("dragover", onDragEnterOver);
-    viewportFrame.addEventListener("dragleave", onDragLeave);
-    viewportFrame.addEventListener("drop", onDropFile);
-
-    async function inspectSampleByIndex(idx, opts = { recordHistory: true, showToast: true }) {
-      if (!ortSession) return;
-      if (cameraActive) stopCamera({ restoreLast: false });
-      const safeIdx = ((idx % REAL_SAMPLES.length) + REAL_SAMPLES.length) % REAL_SAMPLES.length;
-      const fname = REAL_SAMPLES[safeIdx];
-      realIdx = (safeIdx + 1) % REAL_SAMPLES.length;
-      realSampleBtn.textContent = `Test sample (${realIdx + 1}/${REAL_SAMPLES.length})`;
-      setActiveSampleThumb(safeIdx);
-      const img = await loadImageFromUrl(`/samples/${fname}`);
-      await inspectImage(img, fname, opts);
-    }
-
-    realSampleBtn.addEventListener("click", () => inspectSampleByIndex(realIdx));
-
-    batchSimBtn.addEventListener("click", async () => {
-      if (batchRunning) {
-        batchAbort = true;
-        return;
-      }
-      if (cameraActive) stopCamera({ restoreLast: false });
-      switchView("inspect");
-      batchRunning = true;
-      batchAbort = false;
-      const origHtml = batchSimBtn.innerHTML;
-      let ranCount = 0;
-      let batchPassed = 0;
-      for (let i = 0; i < REAL_SAMPLES.length; i++) {
-        if (batchAbort) break;
-        batchSimBtn.textContent = `Stop (${i + 1}/${REAL_SAMPLES.length})`;
-        const fname = REAL_SAMPLES[i];
-        setActiveSampleThumb(i);
-        const img = await loadImageFromUrl(`/samples/${fname}`);
-        const res = await inspectImage(img, fname, { recordHistory: true, showToast: false });
-        if (res) {
-          ranCount += 1;
-          if (res.qa_status === "PASS") batchPassed += 1;
-        }
-      }
-      const aborted = batchAbort;
-      batchRunning = false;
-      batchAbort = false;
-      batchSimBtn.innerHTML = origHtml;
-      if (ranCount > 0) {
-        const yieldPct = ((batchPassed / ranCount) * 100).toFixed(1);
-        showToast(
-          aborted ? `Batch stopped · ${ranCount} boards` : `Batch complete · ${ranCount} boards`,
-          `${yieldPct}% first-pass yield (${batchPassed} passed · ${ranCount - batchPassed} failed)`
-        );
-      }
-    });
-
-    /* Global Keyboard Shortcuts (U = upload, Space = next sample, A = Annotated/Raw, Escape = close overlays) */
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
-        if (sidebar.classList.contains("open")) closeDrawer();
-        if (thresholdSheet.classList.contains("open")) closeSettingsSheet();
-        return;
-      }
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const active = document.activeElement;
-      const tag = active ? active.tagName : "";
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (active && active.isContentEditable)) {
-        return;
-      }
-      const key = e.key.toLowerCase();
-      if (key === "u") {
-        e.preventDefault();
-        fileInput.click();
-      } else if (e.code === "Space" || e.key === " ") {
-        if (tag === "BUTTON" || tag === "A" || tag === "LABEL" || (active && active.getAttribute("role") === "button")) {
-          return;
-        }
-        e.preventDefault();
-        if (ortSession && !batchRunning && !realSampleBtn.disabled) {
-          switchView("inspect");
-          inspectSampleByIndex(realIdx);
-        }
-      } else if (key === "a") {
-        if (lastImage && !cameraActive) {
-          e.preventDefault();
-          setOverlayMode(!showingRaw);
-        }
-      }
-    });
-
-    initOnnxEngine();
-  </script>
-</body>
+    <!-- Responsive crop for the original 1280 × 1098 Pico photograph. -->
+    <svg width="0" height="0" aria-hidden="true" style="position: absolute">
+      <defs>
+        <clipPath id="pico-outline" clipPathUnits="objectBoundingBox">
+          <path
+            clip-rule="evenodd"
+            transform="scale(0.00078125 0.000910747)"
+            d="M 65 726 L 71 720 Q 95 727 93 702 L 114 685 Q 138 689 137 668 L 158 650 Q 181 657 179 633 L 201 615 Q 225 619 222 597 L 244 579 Q 269 585 266 562 L 287 544 Q 311 552 308 527 L 330 508 Q 354 516 351 493 L 373 475 Q 396 480 393 457 L 415 439 Q 438 446 435 421 L 457 404 Q 480 411 476 387 L 498 369 Q 521 378 519 353 L 540 335 Q 562 342 560 319 L 581 301 Q 605 307 601 284 L 622 267 Q 645 273 642 251 L 663 234 Q 686 241 684 218 L 705 200 Q 727 207 724 184 L 745 166 Q 768 173 765 150 L 786 132 Q 809 139 806 117 L 826 100 Q 850 106 846 83 L 868 66 Q 889 72 887 49 Q 893 39 903 46 L 984 118 L 1018 89 L 1023 95 L 1030 90 L 1125 175 L 1123 185 L 1130 199 L 1104 225 L 1211 318 Q 1218 322 1213 340 L 1207 344 Q 1185 339 1187 361 L 1166 379 Q 1145 375 1147 397 L 1127 414 Q 1103 409 1107 431 L 1086 448 Q 1063 443 1066 465 L 1045 483 Q 1022 478 1025 501 L 1004 519 Q 982 514 983 536 L 963 553 Q 939 548 943 572 L 921 590 Q 898 584 901 607 L 879 625 Q 856 620 859 642 L 838 660 Q 814 655 818 678 L 796 696 Q 772 690 775 714 L 754 732 Q 731 727 734 749 L 712 768 Q 689 762 691 786 L 670 803 Q 646 797 648 822 L 627 839 Q 603 832 606 858 L 585 876 Q 560 869 564 895 L 542 913 Q 518 906 521 931 L 499 949 Q 475 942 478 968 L 456 986 Q 431 980 434 1005 L 412 1023 Q 388 1017 391 1042 L 381 1046 L 270 941 L 267 930 Q 264 917 249 920 L 230 901 Q 227 883 211 884 L 191 865 Q 191 846 172 844 L 71 749 Z M 141 776 a 23 17 0 1 0 46 0 a 23 17 0 1 0 -46 0 Z M 316 947 a 23 17 0 1 0 46 0 a 23 17 0 1 0 -46 0 Z M 914 133 a 22 15 0 1 0 44 0 a 22 15 0 1 0 -44 0 Z M 1092 291 a 22 15 0 1 0 44 0 a 22 15 0 1 0 -44 0 Z M 399 888 a 12 11 0 1 0 24 0 a 12 11 0 1 0 -24 0 Z"
+          />
+        </clipPath>
+      </defs>
+    </svg>
+    <!-- Lucide icons, see /lucide-license.txt -->
+    <svg xmlns="http://www.w3.org/2000/svg" style="display: none">
+      <symbol id="i-scan-eye" viewBox="0 0 24 24">
+        <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+        <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+        <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+        <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+        <circle cx="12" cy="12" r="1" />
+        <path
+          d="M18.944 12.33a1 1 0 0 0 0-.66 7.5 7.5 0 0 0-13.888 0 1 1 0 0 0 0 .66 7.5 7.5 0 0 0 13.888 0"
+        />
+      </symbol>
+      <symbol id="i-scan-line" viewBox="0 0 24 24">
+        <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+        <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+        <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+        <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+        <path d="M7 12h10" />
+      </symbol>
+      <symbol id="i-chart-no-axes-column" viewBox="0 0 24 24">
+        <path d="M5 21v-6" />
+        <path d="M12 21V3" />
+        <path d="M19 21V9" />
+      </symbol>
+      <symbol id="i-cpu" viewBox="0 0 24 24">
+        <path d="M12 20v2" />
+        <path d="M12 2v2" />
+        <path d="M17 20v2" />
+        <path d="M17 2v2" />
+        <path d="M2 12h2" />
+        <path d="M2 17h2" />
+        <path d="M2 7h2" />
+        <path d="M20 12h2" />
+        <path d="M20 17h2" />
+        <path d="M20 7h2" />
+        <path d="M7 20v2" />
+        <path d="M7 2v2" />
+        <rect x="4" y="4" width="16" height="16" rx="2" />
+        <rect x="8" y="8" width="8" height="8" rx="1" />
+      </symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24">
+        <path
+          d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+        />
+      </symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2" />
+        <path d="M12 20v2" />
+        <path d="m4.93 4.93 1.41 1.41" />
+        <path d="m17.66 17.66 1.41 1.41" />
+        <path d="M2 12h2" />
+        <path d="M20 12h2" />
+        <path d="m6.34 17.66-1.41 1.41" />
+        <path d="m19.07 4.93-1.41 1.41" />
+      </symbol>
+      <symbol id="i-sliders-horizontal" viewBox="0 0 24 24">
+        <path d="M10 5H3" />
+        <path d="M12 19H3" />
+        <path d="M14 3v4" />
+        <path d="M16 17v4" />
+        <path d="M21 12h-9" />
+        <path d="M21 19h-5" />
+        <path d="M21 5h-7" />
+        <path d="M8 10v4" />
+        <path d="M8 12H3" />
+      </symbol>
+      <symbol id="i-arrow-left" viewBox="0 0 24 24">
+        <path d="m12 19-7-7 7-7" />
+        <path d="M19 12H5" />
+      </symbol>
+      <symbol id="i-scan-search" viewBox="0 0 24 24">
+        <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+        <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+        <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+        <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+        <circle cx="12" cy="12" r="3" />
+        <path d="m16 16-1.9-1.9" />
+      </symbol>
+      <symbol id="i-upload" viewBox="0 0 24 24">
+        <path d="M12 3v12" />
+        <path d="m17 8-5-5-5 5" />
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      </symbol>
+      <symbol id="i-camera" viewBox="0 0 24 24">
+        <path
+          d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"
+        />
+        <circle cx="12" cy="13" r="3" />
+      </symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24">
+        <path
+          d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"
+        />
+        <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" />
+        <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" />
+      </symbol>
+      <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol>
+      <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol>
+      <symbol id="i-arrow-up-right" viewBox="0 0 24 24">
+        <path d="M7 7h10v10" />
+        <path d="M7 17 17 7" />
+      </symbol>
+      <symbol id="i-shield-check" viewBox="0 0 24 24">
+        <path
+          d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+        />
+        <path d="m9 12 2 2 4-4" />
+      </symbol>
+      <symbol id="i-triangle-alert" viewBox="0 0 24 24">
+        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+        <path d="M12 9v4" />
+        <path d="M12 17h.01" />
+      </symbol>
+      <symbol id="i-timer" viewBox="0 0 24 24">
+        <line x1="10" x2="14" y1="2" y2="2" />
+        <line x1="12" x2="15" y1="14" y2="11" />
+        <circle cx="12" cy="14" r="8" />
+      </symbol>
+      <symbol id="i-x" viewBox="0 0 24 24">
+        <path d="M18 6 6 18" />
+        <path d="m6 6 12 12" />
+      </symbol>
+    </svg>
+  </body>
 </html>

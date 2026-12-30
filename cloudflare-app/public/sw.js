@@ -1,24 +1,41 @@
-/* VisionInspect AI Offline-Capable Service Worker (v5.0 r2) */
-const CACHE_NAME = "vision-inspect-v5-pwa-r2";
+/* VisionInspect AI Offline-Capable Service Worker (v5.0 r4) */
+const CACHE_NAME = "vision-inspect-v5-pwa-r4";
 const APP_SHELL = [
   "/",
+  "/pico.jpg",
+  "/inter.woff2",
   "/manifest.webmanifest",
   "/icons/icon-192.png",
-  "/icons/icon-512.png"
+  "/icons/icon-512.png",
 ];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).catch(() => {})
+    caches.open(CACHE_NAME).then(async (cache) => {
+      await cache.addAll(APP_SHELL);
+      // Include Vite's fingerprinted stylesheet and entry module on the first install.
+      const html = await (await cache.match("/")).text();
+      const assets = Array.from(
+        html.matchAll(/(?:href|src)="(\/assets\/[^"]+\.(?:js|css))"/g),
+        (match) => match[1],
+      );
+      await cache.addAll([...new Set(assets)]);
+    }),
   );
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => k.startsWith("vision-inspect-") && k !== CACHE_NAME)
+            .map((k) => caches.delete(k)),
+        ),
+      ),
   );
   self.clients.claim();
 });
@@ -46,11 +63,14 @@ self.addEventListener("fetch", (event) => {
         return fetch(req).then((resp) => {
           if (resp && (resp.ok || resp.type === "opaque")) {
             const copy = resp.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+            caches
+              .open(CACHE_NAME)
+              .then((cache) => cache.put(req, copy))
+              .catch(() => {});
           }
           return resp;
         });
-      })
+      }),
     );
     return;
   }
@@ -62,11 +82,14 @@ self.addEventListener("fetch", (event) => {
         .then((resp) => {
           if (resp && resp.ok) {
             const copy = resp.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+            caches
+              .open(CACHE_NAME)
+              .then((cache) => cache.put(req, copy))
+              .catch(() => {});
           }
           return resp;
         })
-        .catch(() => caches.match(req).then((cached) => cached || caches.match("/")))
+        .catch(() => caches.match(req).then((cached) => cached || caches.match("/"))),
     );
   }
 });
