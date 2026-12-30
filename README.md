@@ -19,9 +19,9 @@ The live demo runs a quantized **9.51 MB INT8 ONNX** model directly inside the b
 
 ## Screenshots (`v5.0`, Desktop & Mobile)
 
-| Desktop (`1920×1080`, Dark Mode) | Mobile PWA (`390×844`, Dark Mode) |
+| Desktop (`1440×900`, Light Mode) | Mobile PWA (`390×844`, Light Mode) |
 |---|---|
-| ![VisionInspect Desktop Console](docs/screenshots/desktop_dark.png) | <img src="docs/screenshots/mobile_dark.png" alt="VisionInspect Mobile PWA" width="280" /> |
+| ![VisionInspect Desktop Console](docs/screenshots/desktop.png) | <img src="docs/screenshots/mobile.png" alt="VisionInspect Mobile PWA" width="280" /> |
 
 ### Sample `v5.0` INT8 Detections Across Defect Classes
 ![YOLO26s v5.0 Real PCB Detections](docs/screenshots/pcb_detections_showcase.jpg)
